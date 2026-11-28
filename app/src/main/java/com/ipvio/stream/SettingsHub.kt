@@ -1396,7 +1396,23 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
 @Composable
 private fun AboutPage(ctx: Context) {
     Text("NexTV · Version " + appVersion(ctx), color = Color.White, fontSize = 18.sp)
-    val exp = PlanExpiry.get(ctx)
+    // Plan expiry: cached value first, refreshed from the server when the page opens
+    // (the playlist load only refreshes it every 12 h, so a fresh install showed "–")
+    var exp by remember { mutableStateOf(PlanExpiry.get(ctx)) }
+    LaunchedEffect(Unit) {
+        val fresh = runCatching {
+            withContext(Dispatchers.IO) {
+                val url = PlaylistStore.savedUrl(ctx) ?: return@withContext 0L
+                val acct = XtreamLogic.fromUrl(url) ?: return@withContext 0L
+                var found = 0L
+                val api = PlaylistStore.xtreamApi(ctx)
+                api.onExpiry = { found = it }
+                runCatching { api.verify(acct) }
+                found
+            }
+        }.getOrNull() ?: 0L
+        if (fresh > 0) { PlanExpiry.set(ctx, fresh); exp = fresh }
+    }
     Text(
         "Abo gültig bis: " + if (exp > 0) formatExpiry(exp) else "–",
         color = Muted, fontSize = 16.sp
