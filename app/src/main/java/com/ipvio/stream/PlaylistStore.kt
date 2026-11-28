@@ -882,6 +882,7 @@ object PlaylistStore {
         val api = XtreamApi(client, uaFor(c, u))
         api.onPhase = { phase = it }
         api.check = { if (cancelled()) throw CancellationException("abgebrochen") }
+        api.onExpiry = { exp -> PlanExpiry.set(c, exp) }
         // Shown bytes = written list + movies/series still in temporary files (fetched in parallel). Never goes backwards:
         // when a temporary file is appended to the list, its part moves from one counter to the other.
         val lock = Any()
