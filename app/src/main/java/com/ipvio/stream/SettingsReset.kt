@@ -11,8 +11,6 @@ import android.content.ContextWrapper
  * Which keys belong to which tab is defined in [SettingsResetLogic].
  */
 object SettingsReset {
-    private const val DEFAULT_REMINDER_LEAD_MIN = 5
-
     /** Resets only the settings of one tab (tab ids: see [SettingsResetLogic]). Other tabs are not touched. */
     fun page(ctx: Context, page: Int) {
         if (!SettingsResetLogic.hasReset(page)) return
@@ -34,18 +32,6 @@ object SettingsReset {
                 PlaybackPrefs.setFallback(ctx, true)
                 PlaybackPrefs.setProbe(ctx, true)
                 DeadLinks.setHide(ctx, false)
-            }
-            SettingsResetLogic.GENRES -> {
-                IgnoredGroups.init(ctx)
-                IgnoredGroups.clear(ctx)
-            }
-            SettingsResetLogic.LIVE -> {
-                LiveSettings.init(ctx)
-                LiveSettings.setTimeshift(ctx, false)
-                LiveSettings.setBufferMb(ctx, 512)
-                LiveSettings.setRecDir(ctx, 0)
-                LiveSettings.setRecPad(ctx, 3)
-                Reminders.setLead(ctx, DEFAULT_REMINDER_LEAD_MIN)
             }
         }
     }
