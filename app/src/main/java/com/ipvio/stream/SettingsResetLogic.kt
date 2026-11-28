@@ -12,9 +12,8 @@ package com.ipvio.stream
  */
 object SettingsResetLogic {
     const val GENERAL = 0
-    const val REGION = 1
-    const val VIEW = 2
-    const val PLAYER = 3
+    const val VIEW = 1
+    const val PLAYER = 2
 
     /** Tabs that end with their own "reset this page" button. */
     val RESETTABLE: IntRange = GENERAL..PLAYER
@@ -34,8 +33,8 @@ object SettingsResetLogic {
 
     /** Keys in the preference file `ipvio_general` (object `General`), per tab. */
     private val generalKeyMap: Map<Int, Set<String>> = mapOf(
-        GENERAL to setOf("auto_start", "start_tab", "resume_live", "resume_vod", "confirm_exit"),
-        REGION to setOf("lang", "tz_id", "time_fmt"),
+        // Language, timezone and time format live on the General page now (former "Language & Region" tab)
+        GENERAL to setOf("auto_start", "start_tab", "resume_live", "resume_vod", "confirm_exit", "lang", "tz_id", "time_fmt"),
         VIEW to setOf("card_size", "card_art", "preview_style", "hero_sec", "per_row", "kino_per_row"),
         PLAYER to setOf("aspect")
     )
