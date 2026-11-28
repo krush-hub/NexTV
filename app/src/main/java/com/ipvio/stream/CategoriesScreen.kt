@@ -496,7 +496,7 @@ private fun AutoGenresOff() {
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text("Automatische Genres sind für diese Auswahl ausgeschaltet", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-        if (!MetaRepo.enabled()) Text("Automatische Genres brauchen einen TMDB-Schlüssel (Einstellungen > API-Schlüssel).", color = Muted, fontSize = 15.sp, lineHeight = 21.sp)
+        if (!MetaRepo.enabled()) Text("Automatische Genres brauchen die TMDB-Anbindung.", color = Muted, fontSize = 15.sp, lineHeight = 21.sp)
         else Text(
             "Deine Bibliothek hat " + nf.format(n) + " Filme und Serien – die Grenze für automatische Genres liegt bei " + nf.format(Classifier.MAX_TITLES) +
                 ". Blende in Einstellungen > Playlists > „Sprachen der Inhalte“ die Sprachen aus, die du nicht brauchst. Danach werden die Genres im Hintergrund erkannt.",
