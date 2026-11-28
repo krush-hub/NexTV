@@ -54,15 +54,9 @@ private val CATS = listOf(
     Cat(AIcon.Gear, "Allgemein", "Start, Beenden, Autostart"),
     Cat(AIcon.Globe, "Sprache & Region", "Sprache, Uhrzeit, Zeitzone"),
     Cat(AIcon.Grid, "Ansicht", "Kartengröße, Seitenleiste, Raster"),
-    Cat(AIcon.Sparkle, "Design und Farbe", "Farben, Schrift, Animationen"),
-    Cat(AIcon.Lists, "Menü", "Reihenfolge und Einträge"),
     Cat(AIcon.Play, "Player", "Spulen, Intro, Qualität, defekte Links"),
-    Cat(AIcon.Music, "Ton & Untertitel", "Sprachen, CC, Untertitel-Stil"),
-    Cat(AIcon.Tag, "Genres & Kategorien", "Automatische Genres, Kategorien"),
-    Cat(AIcon.Live, "Live-TV & Guide", "TV-Programm, Senderlisten, Erinnerungen"),
     Cat(AIcon.Download, "Playlists", "Verwalten, Sprachen, Aktualisieren"),
     Cat(AIcon.Person, "Profile", "Verlauf, Favoriten, Jugendschutz je Person"),
-    Cat(AIcon.Star, "API-Schlüssel", "TMDB, IMDb, Rotten Tomatoes, Untertitel"),
     Cat(AIcon.Lock, "Jugendschutz", "PIN, Inhalte ab 18"),
     Cat(AIcon.Storage, "Speicher", "Cache, Verlauf, Fortsetzen"),
     Cat(AIcon.Pulse, "Diagnose", "Status und Fehlersuche"),
@@ -76,12 +70,12 @@ private val CATS = listOf(
 
 /** Open a settings page directly (e.g. profile circle at the top with only one profile: page "Profiles"). */
 object SettingsNav {
-    const val PROFILES = 10
-    const val HOME = 16
+    const val PROFILES = 5
+    const val HOME = 10
     /** "Reset all settings" page. */
-    const val RESET_ALL = 19
+    const val RESET_ALL = 13
     /** T-049d: Settings > Sports Hub. */
-    const val SPORT = 17
+    const val SPORT = 11
     var openPage by androidx.compose.runtime.mutableIntStateOf(-1)
 }
 
@@ -142,22 +136,16 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
                 0 -> GeneralPage(ctx)
                 1 -> RegionPage(ctx)
                 2 -> ViewPage(ctx)
-                3 -> DesignPage(ctx)
-                4 -> MenuPage(ctx)
-                5 -> PlayerPage(ctx)
-                6 -> AudioPage(ctx)
-                7 -> FilterPage(ctx)
-                8 -> LivePage(ctx)
-                9 -> PlaylistPage(ctx, onAdd, reload) { page = 7 }
-                10 -> ProfilesPage(ctx) { page = -1 }
-                11 -> ApiKeysPage(ctx)
-                12 -> ParentalPage(ctx) { page = -1 }
-                13 -> StoragePage(ctx)
-                14 -> DiagPage(ctx, reload)
-                15 -> BoomerPage(ctx) { page = -1 }
+                3 -> PlayerPage(ctx)
+                4 -> PlaylistPage(ctx, onAdd, reload)
+                5 -> ProfilesPage(ctx) { page = -1 }
+                6 -> ParentalPage(ctx) { page = -1 }
+                7 -> StoragePage(ctx)
+                8 -> DiagPage(ctx, reload)
+                9 -> BoomerPage(ctx) { page = -1 }
                 SettingsNav.HOME -> HomeLayoutPage(ctx)
                 SettingsNav.SPORT -> SportSettingsPage(ctx)
-                18 -> AboutPage(ctx)
+                12 -> AboutPage(ctx)
                 SettingsNav.RESET_ALL -> ResetAllPage(ctx)
             }
             // Every settings tab ends with a way back to the defaults. It resets only the settings of the tab that is open.
@@ -633,7 +621,7 @@ private fun StoragePage(ctx: Context) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PillButton("Sicherung mit Playlists speichern …") {
             try { saveAsFull.launch("ipvio_backup_full.json") }
-            catch (e: Exception) { backupMsg = "Auf diesem Gerät gibt es keine Dateiauswahl. Nutze die Übertragung im WLAN." }
+            catch (e: Exception) { backupMsg = if (isTvDevice(ctx)) "Auf diesem Gerät gibt es keine Dateiauswahl. Nutze die Übertragung im WLAN." else "Auf diesem Gerät gibt es keine Dateiauswahl. Nutze „Sicherung erstellen“." }
         }
         PillButton("Sicherung speichern unter …") {
             try { saveAs.launch("ipvio_backup.json") }
@@ -647,7 +635,7 @@ private fun StoragePage(ctx: Context) {
     StatusLine(backupMsg, fontSize = 14.sp, modifier = Modifier.widthIn(max = 680.dp))
     Hint("„Speichern unter“ lässt dich den Ort wählen, zum Beispiel Google Drive, Downloads oder einen USB-Stick – so nimmst du die Sicherung auf ein anderes Gerät mit.")
     Hint("Gesichert werden Einstellungen, Favoriten, Verlauf, Weiterschauen und Profile. Playlists und Zugangsdaten sind nur in „Sicherung mit Playlists“ enthalten (die Datei enthält Passwörter, gib sie nicht weiter). Beim Wiederherstellen startet die App neu. Auf einem neuen Gerät geht das gleich beim Hinzufügen der ersten Playlist.")
-    TransferSection(ctx)
+    if (isTvDevice(ctx)) TransferSection(ctx)
     }
     }
 }
@@ -915,7 +903,7 @@ private fun DiagPage(ctx: Context, reload: () -> Unit) {
     }
     // Hint before the buttons: text below the last button never scrolls the list into view (nothing below is selectable)
     Hint("Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. Er wird nur in die Zwischenablage kopiert und nirgendwohin gesendet.")
-    Hint("Auf dem Fernseher lässt sich die Zwischenablage oft nicht nutzen: Unter Einstellungen > Speicher > „Übertragung im WLAN starten“ kannst du den Bericht am Handy öffnen (Seite „Letzten Absturzbericht anzeigen“) und dort kopieren.")
+    if (isTvDevice(ctx)) Hint("Auf dem Fernseher lässt sich die Zwischenablage oft nicht nutzen: Unter Einstellungen > Speicher > „Übertragung im WLAN starten“ kannst du den Bericht am Handy öffnen (Seite „Letzten Absturzbericht anzeigen“) und dort kopieren.")
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PillButton("Playlist neu laden", light = true, icon = AIcon.Refresh) { reload() }
         PillButton("Bericht kopieren") {
@@ -1029,7 +1017,7 @@ private fun GenresFilterBlock(ctx: Context) {
     val vod = remember(all) { all.count { it.kind != Kind.LIVE } }
     if (!Classifier.supported(vod)) Hint("Deine Bibliothek ist für automatische Genres zu groß (über 60.000 Filme und Serien). Es werden die Kategorien deines Anbieters verwendet. Blende unter „Playlists“ > „Sprachen der Inhalte“ Sprachen aus, die du nicht brauchst – dann passt es wieder.")
     Hint("Automatische Genres sortieren Titel nach Genre (Anime = Animation aus Japan). Beim ersten Mal dauert das einige Minuten, danach ist alles gespeichert. Aus = die Kategorien deines Anbieters in der Reihenfolge deines Anbieters. In der Ansicht „Kategorien“ kannst du jederzeit zwischen beiden wechseln.")
-    if (!MetaRepo.enabled()) Text("Automatische Genres brauchen einen TMDB-Schlüssel (Einstellungen > API-Schlüssel).", color = DS.Danger, fontSize = 15.sp)
+    if (!MetaRepo.enabled()) Text("Automatische Genres brauchen die TMDB-Anbindung.", color = DS.Danger, fontSize = 15.sp)
     if (Classifier.running) Text("${Classifier.phase} werden geladen … ${Classifier.progress} / ${Classifier.total}", color = Accent2, fontSize = 15.sp)
 }
 
@@ -1277,7 +1265,7 @@ private fun LivePage(ctx: Context) {
 }
 
 @Composable
-private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, onFilter: () -> Unit) {
+private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit) {
     val scope = rememberCoroutineScope()
     // Index of the playlist in the edit window (-1 = closed)
     var editing by remember { mutableIntStateOf(-1) }
@@ -1322,10 +1310,6 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit, on
         ConfirmPill("Playlist komplett neu laden") { scope.launch { PlaylistStore.reloadFromScratch(ctx) } }
         Hint("Discards everything stored for the active playlist and downloads it again from the provider. Helps when categories or channels are missing. Name, backup servers and language selection are kept.")
     }
-    // The language filter lives on the filter page now (Genres & categories), together with the other filters
-    SectionTitle("Sprachen der Inhalte")
-    Hint("Which languages are loaded, and which groups and categories are hidden, is set on the page Genres & categories.")
-    PillButton("Sprachen der Inhalte öffnen", icon = AIcon.Globe) { onFilter() }
     SectionTitle("Automatisch aktualisieren")
     Hint("Gilt für alle Playlists ohne eigenen Plan. Einen eigenen Plan stellst du bei „Bearbeiten“ einer Playlist ein.")
     val modes = listOf("Bei jedem Start", "Alle paar Stunden", "Täglich", "Wöchentlich", "Nur von Hand")
@@ -1409,137 +1393,21 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
     Hint("Beim Wechseln startet die App kurz neu.")
 }
 
-/**
- * Own API keys (open source: no key is built in). Without keys the app works, but shows
- * only what the playlist delivers.
- */
-@Composable
-private fun ApiKeysPage(ctx: Context) {
-    val scope = rememberCoroutineScope()
-    var tmdb by remember { mutableStateOf(Config.ownTmdb(ctx)) }
-    var omdb by remember { mutableStateOf(Config.ownOmdb(ctx)) }
-    var tmdbStatus by remember { mutableStateOf("") }
-    var omdbStatus by remember { mutableStateOf("") }
-    var osKey by remember { mutableStateOf(Config.OS_KEY) }
-    var sdKey by remember { mutableStateOf(Config.SD_KEY) }
-    var osStatus by remember { mutableStateOf("") }
-    var sdStatus by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    // Phone entry first: the button must be visible without scrolling (its QR block appears right below it)
-    ApiKeysPhoneEntry(ctx) { got ->
-        // Keep the keys the phone did not send, store the rest; "Speichern und prüfen" then checks them as usual
-        got["tmdb"]?.let { tmdb = Config.clean(it); tmdbStatus = "" }
-        got["omdb"]?.let { omdb = Config.clean(it); omdbStatus = "" }
-        got["os"]?.let { osKey = it; osStatus = "" }
-        got["sd"]?.let { sdKey = it; sdStatus = "" }
-        Config.save(ctx, tmdb, omdb)
-        Config.saveSubs(ctx, osKey, sdKey)
-        tmdb = Config.ownTmdb(ctx); omdb = Config.ownOmdb(ctx); osKey = Config.OS_KEY; sdKey = Config.SD_KEY
-    }
-    Hint("Die App enthält keine eigenen Schlüssel. Mit deinen eigenen, kostenlosen Schlüsseln zeigt sie Poster, Beschreibungen, Besetzung, Trailer, automatische Genres sowie IMDb- und Rotten-Tomatoes-Wertungen. Ohne Schlüssel übernimmt sie Beschreibung, Cover und Bewertung von deinem Anbieter (bei Xtream-Zugängen).")
-
-    SectionTitle("TMDB (Film-Infos)")
-    Field(tmdb, { tmdb = it; tmdbStatus = "" }, "TMDB API-Schlüssel (v3)")
-    Hint("Kostenlos unter themoviedb.org: Konto anlegen, anmelden, dann Einstellungen > API > API-Schlüssel anfordern und den 32-stelligen „API Key“ eintragen. Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert.")
-    if (tmdbStatus.isNotBlank()) Text(tmdbStatus, color = if (tmdbStatus == "Schlüssel gültig") Accent2 else Muted, fontSize = 16.sp)
-
-    SectionTitle("OMDb (IMDb- und Rotten-Tomatoes-Wertung)")
-    Field(omdb, { omdb = it; omdbStatus = "" }, "OMDb API-Schlüssel")
-    Hint("Kostenlos unter omdbapi.com > API Key (FREE). Danach den Aktivierungslink in der E-Mail anklicken, sonst funktioniert der Schlüssel nicht. Geht auch ohne TMDB-Schlüssel.")
-    if (omdbStatus.isNotBlank()) Text(omdbStatus, color = if (omdbStatus == "Schlüssel gültig") Accent2 else Muted, fontSize = 16.sp)
-
-    SectionTitle("Untertitel online suchen")
-    Field(osKey, { osKey = it; osStatus = "" }, "OpenSubtitles API-Schlüssel")
-    Hint("Kostenlos unter opensubtitles.com: Konto anlegen, dann unter „API consumers“ eine App anlegen und den API-Schlüssel eintragen. Ohne Anmeldung sind nur wenige Downloads pro Tag möglich.")
-    if (osStatus.isNotBlank()) Text(osStatus, color = if (osStatus == "Schlüssel gültig") Accent2 else Muted, fontSize = 16.sp)
-    Field(sdKey, { sdKey = it; sdStatus = "" }, "SubDL API-Schlüssel")
-    Hint("Kostenlos unter subdl.com > Konto > API. Im Player unter „Audio & Untertitel“ > „Untertitel online suchen“ werden beide Dienste gefragt.")
-    if (sdStatus.isNotBlank()) Text(sdStatus, color = if (sdStatus == "Schlüssel gültig") Accent2 else Muted, fontSize = 16.sp)
-
-    Hint("Die Schlüssel bleiben nur auf diesem Gerät. Nach dem Eintragen die App einmal neu starten, damit alle Bereiche die Infos laden. Intro- und Abspann-Zeiten kommen von TheIntroDB und brauchen keinen Schlüssel.")
-    // Buttons last: text below the last focusable element was cut off at the bottom of the page
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PillButton(if (busy) "Bitte warten …" else "Speichern und prüfen", light = true, icon = AIcon.Check) {
-            if (busy) return@PillButton
-            busy = true
-            Config.save(ctx, tmdb, omdb)
-            Config.saveSubs(ctx, osKey, sdKey)
-            tmdb = Config.ownTmdb(ctx); omdb = Config.ownOmdb(ctx); osKey = Config.OS_KEY; sdKey = Config.SD_KEY
-            scope.launch {
-                tmdbStatus = if (tmdb.isEmpty()) "" else KeyCheck.tmdb(tmdb) ?: "Schlüssel gültig"
-                omdbStatus = if (omdb.isEmpty()) "" else KeyCheck.omdb(omdb) ?: "Schlüssel gültig"
-                osStatus = if (osKey.isEmpty()) "" else KeyCheck.openSubtitles(osKey) ?: "Schlüssel gültig"
-                sdStatus = if (sdKey.isEmpty()) "" else KeyCheck.subdl(sdKey) ?: "Schlüssel gültig"
-                busy = false
-            }
-        }
-        if (tmdb.isNotEmpty() || omdb.isNotEmpty() || osKey.isNotEmpty() || sdKey.isNotEmpty()) ConfirmPill("Schlüssel entfernen") {
-            tmdb = ""; omdb = ""; tmdbStatus = ""; omdbStatus = ""; Config.save(ctx, "", "")
-            osKey = ""; sdKey = ""; osStatus = ""; sdStatus = ""; Config.saveSubs(ctx, "", "")
-        }
-    }
-}
-
-/**
- * "Enter on phone" for the API keys: reuses the local phone server ([PhoneImport]) with its /keys page.
- * [onKeys] runs on the main thread with the non-blank keys ("tmdb", "omdb", "os", "sd").
- */
-@Composable
-private fun ApiKeysPhoneEntry(ctx: Context, onKeys: (Map<String, String>) -> Unit) {
-    var serving by remember { mutableStateOf(false) }
-    var received by remember { mutableStateOf(false) }
-    val ip = remember { PhoneImport.localIp() }
-    val latest by rememberUpdatedState(onKeys)
-    val server = remember {
-        PhoneImport { }.apply {
-            this.onKeys = { keys ->
-                android.os.Handler(android.os.Looper.getMainLooper()).post { latest(keys); received = true }
-            }
-        }
-    }
-    DisposableEffect(Unit) { onDispose { server.stop() } }
-    // One button for both states, so it keeps the focus (swapping it for another block lost the focus and opened the sidebar)
-    PillButton(if (serving) "Eingabe am Handy beenden" else "Am Handy eingeben", icon = AIcon.Phone) {
-        if (serving) { server.stop(); serving = false } else { received = false; serving = server.start() }
-    }
-    if (serving) {
-        Column(
-            Modifier.clip(RoundedCornerShape(DS.RadiusM)).background(Color(0x14FFFFFF)).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            if (ip == null) Text("Das Gerät ist nicht mit einem WLAN verbunden.", color = Color(0xFFFFB86B), fontSize = 16.sp)
-            else {
-                Text("Am Handy (im selben WLAN) öffnen:", color = Muted, fontSize = 15.sp)
-                val addr = "http://$ip:${server.port}/keys"
-                Text(addr, color = Accent2, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, raw = true)
-                QrWithLabel(addr)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("Code", color = Muted, fontSize = 16.sp)
-                    Text(server.code, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, raw = true)
-                }
-                if (received) StatusLine("Schlüssel vom Handy erhalten und gespeichert. Jetzt „Speichern und prüfen“ drücken.")
-            }
-        }
-    }
-}
-
 @Composable
 private fun AboutPage(ctx: Context) {
     Text("NexTV · Version " + appVersion(ctx), color = Color.White, fontSize = 18.sp)
-    Hint("NexTV ist ein Player und liefert selbst keine Inhalte. Nutze nur Quellen, für die du eine Berechtigung hast.")
-    Hint("Dieses Produkt verwendet die TMDB-API, wird aber nicht von TMDB unterstützt oder zertifiziert. Wertungen: OMDb. Intro-Zeiten: TheIntroDB.")
-    Hint("NexTV ist freie Software unter der GNU General Public License v3 (GPL-3.0). Verwendete Bibliotheken: AndroidX/Jetpack Compose, Media3 (Apache 2.0), OkHttp, Coil (Apache 2.0), Jellyfin FFmpeg-Decoder (GPL-3.0), Schriften Outfit und Inter (SIL Open Font License).")
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PillButton("Systemeinstellungen der App") {
-            runCatching {
-                ctx.startActivity(
-                    android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName))
-                        .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_USER_ACTION)
-                )
-            }
-        }
-    }
+    val exp = PlanExpiry.get(ctx)
+    Text(
+        "Abo gültig bis: " + if (exp > 0) formatExpiry(exp) else "–",
+        color = Muted, fontSize = 16.sp
+    )
     UpdateSection(ctx)
+}
+
+/** Subscription expiry (Unix seconds) as a date, e.g. 15.12.2026. */
+private fun formatExpiry(expSeconds: Long): String {
+    val sdf = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
+    return sdf.format(java.util.Date(expSeconds * 1000L))
 }
 
 private fun settingsToast(ctx: Context, message: String) {
@@ -1550,7 +1418,7 @@ private fun settingsToast(ctx: Context, message: String) {
 @Composable
 private fun ResetAllPage(ctx: Context) {
     var ask by remember { mutableStateOf(false) }
-    Hint("Setzt alle Einstellungen auf die Standardwerte zurück: Ansicht, Design, Menü, Player, Ton, Genres, Live TV und mehr. Playlists, Favoriten, Verlauf, Fortsetzen-Positionen und die PIN der Kindersicherung bleiben erhalten. Den Cache leerst du unter Speicher.")
+    Hint("Setzt alle Einstellungen auf die Standardwerte zurück: Allgemein, Sprache & Region, Ansicht und Player. Playlists, Favoriten, Verlauf, Fortsetzen-Positionen und die PIN der Kindersicherung bleiben erhalten. Den Cache leerst du unter Speicher.")
     PillButton("Alle Einstellungen zurücksetzen", light = true, icon = AIcon.Warning) { ask = true }
     Hint("Nur eine Seite zurücksetzen? Jede Einstellungsseite hat unten ihren eigenen Zurücksetzen-Knopf.")
     if (ask) ResetAllDialog(onCancel = { ask = false }) {
@@ -1593,11 +1461,8 @@ private fun UpdateSection(ctx: Context) {
     SectionTitle("App-Aktualisierung")
     var status by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var auto by remember { mutableStateOf(AppUpdate.auto(ctx)) }
     val info = AppUpdate.available
     val scope = rememberCoroutineScope()
-    Text("Installiert: Version " + AppUpdate.currentName(ctx), color = Muted, fontSize = 16.sp)
-    ToggleRow("Automatisch nach Updates suchen", "Einmal am Tag. Ein neues Update erscheint in der Glocke oben rechts.", auto) { auto = it; AppUpdate.setAuto(ctx, it) }
     // Buttons last: text below the last focusable element was cut off at the bottom of the page
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PillButton(if (busy) "Bitte warten …" else "Jetzt nach Update suchen") {
@@ -1619,9 +1484,6 @@ private fun UpdateSection(ctx: Context) {
         }
     }
     StatusLine(status, color = Muted)
-    Hint("Updates kommen von der Projektseite auf GitHub. Deine Playlists, Favoriten, der Verlauf und die Einstellungen bleiben bei einem Update erhalten. Android fragt vor der Installation einmal nach.")
-    var url by remember { mutableStateOf(AppUpdate.url(ctx).takeIf { it != AppUpdate.DEFAULT_URL }.orEmpty()) }
-    Field(url, { url = it; AppUpdate.setUrl(ctx, it) }, "Eigene Update-Adresse (leer = GitHub)")
 }
 
 
