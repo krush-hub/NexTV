@@ -52,30 +52,27 @@ private class Cat(val icon: AIcon, val title: String, val sub: String)
 
 private val CATS = listOf(
     Cat(AIcon.Gear, "Allgemein", "Start, Beenden, Autostart"),
-    Cat(AIcon.Globe, "Sprache & Region", "Sprache, Uhrzeit, Zeitzone"),
     Cat(AIcon.Grid, "Ansicht", "Kartengröße, Seitenleiste, Raster"),
     Cat(AIcon.Play, "Player", "Spulen, Intro, Qualität, defekte Links"),
     Cat(AIcon.Download, "Playlists", "Verwalten, Sprachen, Aktualisieren"),
     Cat(AIcon.Person, "Profile", "Verlauf, Favoriten, Jugendschutz je Person"),
     Cat(AIcon.Lock, "Jugendschutz", "PIN, Inhalte ab 18"),
     Cat(AIcon.Storage, "Speicher", "Cache, Verlauf, Fortsetzen"),
-    Cat(AIcon.Pulse, "Diagnose", "Status und Fehlersuche"),
     Cat(AIcon.Live, "Boomer Mode", "Ganz einfach: große Kacheln zum Auswählen"),
     Cat(AIcon.Sliders, "Startseite anpassen", "Reihen und Widgets wählen und ordnen"),
     Cat(AIcon.Live, "Sports Hub", "Sportarten, Wettbewerbe, Hinweise, Bereiche"),
     Cat(AIcon.Info, "Über NexTV", "Version, Quellen, Updates"),
     // Resets every settings tab at once (each tab 0..8 has its own reset for just that tab)
-    Cat(AIcon.Warning, "Alles zurücksetzen", "Alle Einstellungen auf Standard")
 )
 
 /** Open a settings page directly (e.g. profile circle at the top with only one profile: page "Profiles"). */
 object SettingsNav {
-    const val PROFILES = 5
-    const val HOME = 10
-    /** "Reset all settings" page. */
-    const val RESET_ALL = 13
+    const val PROFILES = 4
+    /** View settings page (Ansicht). */
+    const val VIEW = 1
+    const val HOME = 8
     /** T-049d: Settings > Sports Hub. */
-    const val SPORT = 11
+    const val SPORT = 9
     var openPage by androidx.compose.runtime.mutableIntStateOf(-1)
 }
 
@@ -134,19 +131,16 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
             ) {
             when (page) {
                 0 -> GeneralPage(ctx)
-                1 -> RegionPage(ctx)
-                2 -> ViewPage(ctx)
-                3 -> PlayerPage(ctx)
-                4 -> PlaylistPage(ctx, onAdd, reload)
-                5 -> ProfilesPage(ctx) { page = -1 }
-                6 -> ParentalPage(ctx) { page = -1 }
-                7 -> StoragePage(ctx)
-                8 -> DiagPage(ctx, reload)
-                9 -> BoomerPage(ctx) { page = -1 }
+                1 -> ViewPage(ctx)
+                2 -> PlayerPage(ctx)
+                3 -> PlaylistPage(ctx, onAdd, reload)
+                4 -> ProfilesPage(ctx) { page = -1 }
+                5 -> ParentalPage(ctx) { page = -1 }
+                6 -> StoragePage(ctx, reload)
+                7 -> BoomerPage(ctx) { page = -1 }
                 SettingsNav.HOME -> HomeLayoutPage(ctx)
                 SettingsNav.SPORT -> SportSettingsPage(ctx)
-                12 -> AboutPage(ctx)
-                SettingsNav.RESET_ALL -> ResetAllPage(ctx)
+                10 -> AboutPage(ctx)
             }
             // Every settings tab ends with a way back to the defaults. It resets only the settings of the tab that is open.
             if (SettingsResetLogic.hasReset(page)) {
@@ -383,23 +377,7 @@ internal fun PinPad(title: String, hint: String?, error: String?, onSubmit: (Str
 }
 
 @Composable
-private fun RegionPage(ctx: Context) {
-    val langOpts = listOf("Automatisch (Gerät)") + I18nCore.NATIVE
-    val li = if (General.lang.isBlank()) 0 else I18nCore.CODES.indexOf(General.lang) + 1
-    SectionTitle("Sprache")
-    SelectRow("Sprache der App", if (li == 0) "Automatisch (Gerät)" else I18nCore.NATIVE[li - 1], langOpts, li) {
-        General.setLang(ctx, if (it == 0) "" else I18nCore.CODES[it - 1])
-    }
-    Hint("Alle Menüs und Hinweise erscheinen in dieser Sprache. Beschreibungen, Besetzung und Titel-Infos kommen von TMDB und werden in derselben Sprache geladen, sobald du einen Titel öffnest. Namen von Sendern, Filmen und Kategorien stammen von deinem Anbieter und bleiben unverändert.")
-    SectionTitle("Uhrzeit")
-    val fmts = listOf("Automatisch (Gerät)", "24 Stunden (14:30)", "12 Stunden (2:30 PM)")
-    SelectRow("Zeitformat", fmts[General.timeFmt], fmts, General.timeFmt) { General.setTimeFmt(ctx, it) }
-    val zoneOpts = SettingsLogic.ZONES.map { if (it.id.isEmpty()) "Systemzeit (Gerät: " + java.util.TimeZone.getDefault().id + ")" else it.label }
-    val zi = SettingsLogic.ZONES.indexOfFirst { it.id == General.tzId }.coerceAtLeast(0)
-    SelectRow("Zeitzone", zoneOpts[zi], zoneOpts, zi) { General.setTz(ctx, SettingsLogic.ZONES[it].id) }
-    Text("Uhrzeit jetzt: " + hhmm(System.currentTimeMillis() / 1000), color = Accent2, fontSize = 16.sp)
-    Hint("Gilt für alle Uhrzeiten, zum Beispiel im TV-Guide und in der Live-TV-Infoleiste. „Systemzeit“ nutzt die Einstellung deines Geräts. Zeigt die App Uhrzeiten falsch an, steht dein Fernseher vermutlich auf UTC; wähle dann hier deine Zeitzone.")
-}
+
 
 @Composable
 private fun ParentalPage(ctx: Context, onExit: () -> Unit) {
@@ -508,6 +486,33 @@ private fun GeneralPage(ctx: Context) {
         }
     }
     DnsSection(ctx)
+    SectionTitle("Sprache & Region")
+    val langOpts = listOf("Automatisch (Gerät)") + I18nCore.NATIVE
+    val li = if (General.lang.isBlank()) 0 else I18nCore.CODES.indexOf(General.lang) + 1
+    SectionTitle("Sprache")
+    SelectRow("Sprache der App", if (li == 0) "Automatisch (Gerät)" else I18nCore.NATIVE[li - 1], langOpts, li) {
+        General.setLang(ctx, if (it == 0) "" else I18nCore.CODES[it - 1])
+    }
+    Hint("Alle Menüs und Hinweise erscheinen in dieser Sprache. Beschreibungen, Besetzung und Titel-Infos kommen von TMDB und werden in derselben Sprache geladen, sobald du einen Titel öffnest. Namen von Sendern, Filmen und Kategorien stammen von deinem Anbieter und bleiben unverändert.")
+    SectionTitle("Uhrzeit")
+    val fmts = listOf("Automatisch (Gerät)", "24 Stunden (14:30)", "12 Stunden (2:30 PM)")
+    SelectRow("Zeitformat", fmts[General.timeFmt], fmts, General.timeFmt) { General.setTimeFmt(ctx, it) }
+    val zoneOpts = SettingsLogic.ZONES.map { if (it.id.isEmpty()) "Systemzeit (Gerät: " + java.util.TimeZone.getDefault().id + ")" else it.label }
+    val zi = SettingsLogic.ZONES.indexOfFirst { it.id == General.tzId }.coerceAtLeast(0)
+    SelectRow("Zeitzone", zoneOpts[zi], zoneOpts, zi) { General.setTz(ctx, SettingsLogic.ZONES[it].id) }
+    Text("Uhrzeit jetzt: " + hhmm(System.currentTimeMillis() / 1000), color = Accent2, fontSize = 16.sp)
+    Hint("Gilt für alle Uhrzeiten, zum Beispiel im TV-Guide und in der Live-TV-Infoleiste. „Systemzeit“ nutzt die Einstellung deines Geräts. Zeigt die App Uhrzeiten falsch an, steht dein Fernseher vermutlich auf UTC; wähle dann hier deine Zeitzone.")
+
+    SectionTitle("Alles zurücksetzen")
+    var ask by remember { mutableStateOf(false) }
+    Hint("Setzt alle Einstellungen auf die Standardwerte zurück: Allgemein, Sprache & Region, Ansicht und Player. Playlists, Favoriten, Verlauf, Fortsetzen-Positionen und die PIN der Kindersicherung bleiben erhalten. Den Cache leerst du unter Speicher.")
+    PillButton("Alle Einstellungen zurücksetzen", light = true, icon = AIcon.Warning) { ask = true }
+    Hint("Nur eine Seite zurücksetzen? Jede Einstellungsseite hat unten ihren eigenen Zurücksetzen-Knopf.")
+    if (ask) ResetAllDialog(onCancel = { ask = false }) {
+        ask = false
+        SettingsReset.all(ctx)
+        settingsToast(ctx, "Alle Einstellungen wurden zurückgesetzt.")
+    }
 }
 
 internal fun canStartFromBoot(ctx: Context): Boolean =
@@ -539,13 +544,13 @@ internal fun reportOverlayState(ctx: Context) {
 }
 
 @Composable
-private fun StoragePage(ctx: Context) {
+private fun StoragePage(ctx: Context, reload: () -> Unit) {
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
     // Sizes and deleting run in the background: the metadata folder can contain tens of thousands of files
     var sizes by remember { mutableStateOf(List(General.AREAS.size) { 0L }) }
     LaunchedEffect(tick) { sizes = withContext(Dispatchers.IO) { General.AREAS.map { General.areaSize(ctx, it) } } }
-    SettingsTabs(listOf("Zwischenspeicher", "Verlauf", "Sicherung"), "storage") { tab ->
+    SettingsTabs(listOf("Zwischenspeicher", "Verlauf", "Sicherung", "Diagnose"), "storage") { tab ->
     if (tab == 0) {
     General.AREAS.forEachIndexed { i, a ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -636,6 +641,55 @@ private fun StoragePage(ctx: Context) {
     Hint("„Speichern unter“ lässt dich den Ort wählen, zum Beispiel Google Drive, Downloads oder einen USB-Stick – so nimmst du die Sicherung auf ein anderes Gerät mit.")
     Hint("Gesichert werden Einstellungen, Favoriten, Verlauf, Weiterschauen und Profile. Playlists und Zugangsdaten sind nur in „Sicherung mit Playlists“ enthalten (die Datei enthält Passwörter, gib sie nicht weiter). Beim Wiederherstellen startet die App neu. Auf einem neuen Gerät geht das gleich beim Hinzufügen der ersten Playlist.")
     if (isTvDevice(ctx)) TransferSection(ctx)
+    }
+    if (tab == 3) {
+    val cfg = LocalConfiguration.current
+    val items = PlaylistStore.channels
+    val counts = remember(items) { Triple(items.count { it.kind == Kind.LIVE }, items.count { it.kind == Kind.MOVIE }, items.count { it.kind == Kind.SERIES }) }
+    val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
+    val dens = ctx.resources.displayMetrics.density
+    val err = Diag.lastError?.let { it + "  (" + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(Diag.lastErrorAt)) + ")" } ?: "keiner seit dem Start"
+    val lines = listOf(
+        "Version" to version,
+        "Installiert" to runCatching { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime)) }.getOrDefault("?"),
+        "Sprache" to (Lang.code() + " · Index " + Lang.index),
+        "Bildschirm" to "${cfg.screenWidthDp} × ${cfg.screenHeightDp} dp · Dichte ${"%.2f".format(java.util.Locale.US, dens)}",
+        "Playlist" to (PlaylistStore.lists.getOrNull(PlaylistStore.active)?.name ?: "keine"),
+        "Inhalte" to "${counts.first} Sender · ${counts.second} Filme · ${counts.third} Serien",
+        "Ladezustand" to (if (PlaylistStore.loading) "lädt …" else PlaylistStore.error ?: "bereit"),
+        "Programm (EPG)" to "${Xmltv.status} · ${Xmltv.channelCount} Sender",
+        "Metadaten" to (if (MetaRepo.enabled()) (if (Classifier.running) "lädt ${Classifier.progress}/${Classifier.total}" else "aktiv") else "kein TMDB-Schlüssel"),
+        "Speicher" to (Mem.totalMb(ctx).toString() + " MB · " + listOf("wenig", "mittel", "viel")[Mem.tier(ctx)]),
+        "Letzter Fehler" to err,
+        "Fehler seit Start" to Diag.errorCount.toString(),
+        "Log" to Diag.history.joinToString("\n") { DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it.first)) + "  " + it.second },
+        "Bildschirm wach" to (if (ScreenAwake.isOn) Lang.tr("an") + " (" + ScreenAwake.reasons + ")" else Lang.tr("aus")) +
+            ScreenAwake.history.joinToString("") {
+                "\n" + DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it.first)) + "  " +
+                    (if (it.second == "aus") Lang.tr("aus") else Lang.tr("an") + it.second.removePrefix("an"))
+            },
+        "Weiterschauen" to (ResumeLog.also { it.init(ctx) }.lines.take(12).joinToString("\n") { ResumeLog.display(it) }.ifBlank { "noch nichts gemerkt" }),
+        "Letzter Absturz" to (CrashLog.last(ctx)?.let { it.first + "  (" + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.second)) + ")" } ?: "keiner")
+    )
+    lines.filter { it.first != "Log" || it.second.isNotEmpty() }.forEach { (k, v) ->
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(k, color = Muted, fontSize = 16.sp, modifier = Modifier.width(170.dp))
+            Text(v, color = Color.White, fontSize = 16.sp, modifier = Modifier.widthIn(max = 640.dp))
+        }
+    }
+    // Hint before the buttons: text below the last button never scrolls the list into view (nothing below is selectable)
+    Hint("Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. Er wird nur in die Zwischenablage kopiert und nirgendwohin gesendet.")
+    if (isTvDevice(ctx)) Hint("Auf dem Fernseher lässt sich die Zwischenablage oft nicht nutzen: Unter Einstellungen > Speicher > „Übertragung im WLAN starten“ kannst du den Bericht am Handy öffnen (Seite „Letzten Absturzbericht anzeigen“) und dort kopieren.")
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        PillButton("Playlist neu laden", light = true, icon = AIcon.Refresh) { reload() }
+        PillButton("Bericht kopieren") {
+            val text = lines.filter { it.first != "Log" || it.second.isNotEmpty() }.joinToString("\n") { it.first + ": " + it.second }
+            runCatching {
+                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
+                cm?.setPrimaryClip(android.content.ClipData.newPlainText("NexTV Diagnose", text))
+            }
+        }
+    }
     }
     }
 }
@@ -866,55 +920,7 @@ private fun DesignPage(ctx: Context) {
 }
 
 @Composable
-private fun DiagPage(ctx: Context, reload: () -> Unit) {
-    val cfg = LocalConfiguration.current
-    val items = PlaylistStore.channels
-    val counts = remember(items) { Triple(items.count { it.kind == Kind.LIVE }, items.count { it.kind == Kind.MOVIE }, items.count { it.kind == Kind.SERIES }) }
-    val version = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
-    val dens = ctx.resources.displayMetrics.density
-    val err = Diag.lastError?.let { it + "  (" + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(Diag.lastErrorAt)) + ")" } ?: "keiner seit dem Start"
-    val lines = listOf(
-        "Version" to version,
-        "Installiert" to runCatching { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(ctx.packageManager.getPackageInfo(ctx.packageName, 0).lastUpdateTime)) }.getOrDefault("?"),
-        "Sprache" to (Lang.code() + " · Index " + Lang.index),
-        "Bildschirm" to "${cfg.screenWidthDp} × ${cfg.screenHeightDp} dp · Dichte ${"%.2f".format(java.util.Locale.US, dens)}",
-        "Playlist" to (PlaylistStore.lists.getOrNull(PlaylistStore.active)?.name ?: "keine"),
-        "Inhalte" to "${counts.first} Sender · ${counts.second} Filme · ${counts.third} Serien",
-        "Ladezustand" to (if (PlaylistStore.loading) "lädt …" else PlaylistStore.error ?: "bereit"),
-        "Programm (EPG)" to "${Xmltv.status} · ${Xmltv.channelCount} Sender",
-        "Metadaten" to (if (MetaRepo.enabled()) (if (Classifier.running) "lädt ${Classifier.progress}/${Classifier.total}" else "aktiv") else "kein TMDB-Schlüssel"),
-        "Speicher" to (Mem.totalMb(ctx).toString() + " MB · " + listOf("wenig", "mittel", "viel")[Mem.tier(ctx)]),
-        "Letzter Fehler" to err,
-        "Fehler seit Start" to Diag.errorCount.toString(),
-        "Log" to Diag.history.joinToString("\n") { DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it.first)) + "  " + it.second },
-        "Bildschirm wach" to (if (ScreenAwake.isOn) Lang.tr("an") + " (" + ScreenAwake.reasons + ")" else Lang.tr("aus")) +
-            ScreenAwake.history.joinToString("") {
-                "\n" + DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(it.first)) + "  " +
-                    (if (it.second == "aus") Lang.tr("aus") else Lang.tr("an") + it.second.removePrefix("an"))
-            },
-        "Weiterschauen" to (ResumeLog.also { it.init(ctx) }.lines.take(12).joinToString("\n") { ResumeLog.display(it) }.ifBlank { "noch nichts gemerkt" }),
-        "Letzter Absturz" to (CrashLog.last(ctx)?.let { it.first + "  (" + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(it.second)) + ")" } ?: "keiner")
-    )
-    lines.filter { it.first != "Log" || it.second.isNotEmpty() }.forEach { (k, v) ->
-        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(k, color = Muted, fontSize = 16.sp, modifier = Modifier.width(170.dp))
-            Text(v, color = Color.White, fontSize = 16.sp, modifier = Modifier.widthIn(max = 640.dp))
-        }
-    }
-    // Hint before the buttons: text below the last button never scrolls the list into view (nothing below is selectable)
-    Hint("Der Bericht enthält keine Adressen, Benutzernamen oder Passwörter. Er wird nur in die Zwischenablage kopiert und nirgendwohin gesendet.")
-    if (isTvDevice(ctx)) Hint("Auf dem Fernseher lässt sich die Zwischenablage oft nicht nutzen: Unter Einstellungen > Speicher > „Übertragung im WLAN starten“ kannst du den Bericht am Handy öffnen (Seite „Letzten Absturzbericht anzeigen“) und dort kopieren.")
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        PillButton("Playlist neu laden", light = true, icon = AIcon.Refresh) { reload() }
-        PillButton("Bericht kopieren") {
-            val text = lines.filter { it.first != "Log" || it.second.isNotEmpty() }.joinToString("\n") { it.first + ": " + it.second }
-            runCatching {
-                val cm = ctx.getSystemService(android.content.ClipboardManager::class.java)
-                cm?.setPrimaryClip(android.content.ClipData.newPlainText("NexTV Diagnose", text))
-            }
-        }
-    }
-}
+
 
 @Composable
 private fun AudioPage(ctx: Context) {
@@ -1395,7 +1401,7 @@ private fun ProfilesPage(ctx: Context, onExit: () -> Unit) {
 
 @Composable
 private fun AboutPage(ctx: Context) {
-    Text("NexTV · Version " + appVersion(ctx), color = Color.White, fontSize = 18.sp)
+    Text("NexTV · Versão " + appVersion(ctx), color = Color.White, fontSize = 18.sp)
     // Plan expiry: cached value first, refreshed from the server when the page opens
     // (the playlist load only refreshes it every 12 h, so a fresh install showed "–")
     var exp by remember { mutableStateOf(PlanExpiry.get(ctx)) }
@@ -1414,7 +1420,7 @@ private fun AboutPage(ctx: Context) {
         if (fresh > 0) { PlanExpiry.set(ctx, fresh); exp = fresh }
     }
     Text(
-        "Abo gültig bis: " + if (exp > 0) formatExpiry(exp) else "–",
+        "Vencimento: " + if (exp > 0) formatExpiry(exp) else "–",
         color = Muted, fontSize = 16.sp
     )
     UpdateSection(ctx)
@@ -1422,7 +1428,7 @@ private fun AboutPage(ctx: Context) {
 
 /** Subscription expiry (Unix seconds) as a date, e.g. 15.12.2026. */
 private fun formatExpiry(expSeconds: Long): String {
-    val sdf = java.text.SimpleDateFormat("dd.MM.yyyy", java.util.Locale.getDefault())
+    val sdf = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault())
     return sdf.format(java.util.Date(expSeconds * 1000L))
 }
 
@@ -1432,17 +1438,7 @@ private fun settingsToast(ctx: Context, message: String) {
 
 /** "Reset all settings": its own settings tab. The reset only runs after the confirmation dialog. */
 @Composable
-private fun ResetAllPage(ctx: Context) {
-    var ask by remember { mutableStateOf(false) }
-    Hint("Setzt alle Einstellungen auf die Standardwerte zurück: Allgemein, Sprache & Region, Ansicht und Player. Playlists, Favoriten, Verlauf, Fortsetzen-Positionen und die PIN der Kindersicherung bleiben erhalten. Den Cache leerst du unter Speicher.")
-    PillButton("Alle Einstellungen zurücksetzen", light = true, icon = AIcon.Warning) { ask = true }
-    Hint("Nur eine Seite zurücksetzen? Jede Einstellungsseite hat unten ihren eigenen Zurücksetzen-Knopf.")
-    if (ask) ResetAllDialog(onCancel = { ask = false }) {
-        ask = false
-        SettingsReset.all(ctx)
-        settingsToast(ctx, "Alle Einstellungen wurden zurückgesetzt.")
-    }
-}
+
 
 /** Confirmation before everything is reset. Focus starts on "Abbrechen", so a stray OK press cannot reset anything. */
 @Composable
