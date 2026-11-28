@@ -8,13 +8,13 @@ import org.junit.Test
 class SettingsResetLogicTest {
     private val pages = SettingsResetLogic.RESETTABLE.toList()
 
-    @Test fun resettablePages_areTheFourSettingsTabs() {
-        assertEquals((0..3).toList(), pages)
+    @Test fun resettablePages_areTheThreeSettingsTabs() {
+        assertEquals((0..2).toList(), pages)
         assertTrue(SettingsResetLogic.hasReset(SettingsResetLogic.PLAYER))
-        // Playlists, profiles, about and reset-all have no per-tab reset
+        // Playlists, profiles and about have no per-tab reset
+        assertFalse(SettingsResetLogic.hasReset(3))
         assertFalse(SettingsResetLogic.hasReset(4))
-        assertFalse(SettingsResetLogic.hasReset(9))
-        assertFalse(SettingsResetLogic.hasReset(13))
+        assertFalse(SettingsResetLogic.hasReset(10))
         assertFalse(SettingsResetLogic.hasReset(-1))
     }
 
