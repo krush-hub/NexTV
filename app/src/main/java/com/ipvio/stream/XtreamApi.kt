@@ -1,5 +1,6 @@
 package com.ipvio.stream
 
+import android.content.Context
 import android.util.JsonReader
 import android.util.JsonToken
 import okhttp3.OkHttpClient
@@ -8,6 +9,14 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
 import java.io.Writer
+
+/** Subscription expiry (Xtream `exp_date`, Unix seconds) of the active playlist, for the About page. */
+object PlanExpiry {
+    private const val PREFS = "ipvio_plan"
+    private const val KEY_EXP = "exp_date"
+    fun get(c: Context): Long = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(KEY_EXP, 0L)
+    fun set(c: Context, expSeconds: Long) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(KEY_EXP, expSeconds).apply()
+}
 
 /**
  * Loads an Xtream login via player_api.php and writes a list in get.php format from it (see [XtreamLogic]).
@@ -19,6 +28,8 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
     var onPhase: (String) -> Unit = {}
     /** Called regularly and throws on abort. */
     var check: () -> Unit = {}
+    /** Called with the subscription expiry (Xtream `exp_date`, Unix seconds) when the login is verified. */
+    var onExpiry: (Long) -> Unit = {}
     /**
      * Growth (or, negative, removal) of the characters in the temporary files of movies and series. The loading screen adds them
      * to the bytes of the list; without them the display stood still at the size of the channel list until everything was there.
@@ -47,6 +58,8 @@ class XtreamApi(private val client: OkHttpClient, private val ua: String) {
         val ui = o.optJSONObject("user_info")
         val ok = XtreamLogic.authOk(ui?.opt("auth")?.toString(), ui?.optString("status"))
         if (ok == false) throw PlaylistError("Zugang abgelehnt. Benutzername, Passwort oder Abo prüfen.")
+        // Subscription expiry for the About page (exp_date = Unix seconds, 0 = no expiry given)
+        ui?.optString("exp_date")?.toLongOrNull()?.let { if (it > 0) onExpiry(it) }
     }
 
     /** Names of the live categories (small request), to check a list from get.php for completeness. Empty on error. */
