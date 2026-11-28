@@ -19,6 +19,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusDirection
@@ -192,6 +193,7 @@ val SideStart: androidx.compose.ui.unit.Dp get() = if (SidebarPrefs.pos == Sideb
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: FocusRequester, onFocusIn: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
     var focusIn by remember { mutableStateOf(false) }   // = the sidebar has focus
     val pos = SidebarPrefs.pos
     // While the View live preview is open the app is only looked at: the bar does not open by itself (only "always with text" does)
@@ -253,7 +255,7 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
             visible.forEach { id ->
                 SideItem(id, MENU_LABELS[id], id == tab, true, if (id == anchorId) Modifier.focusRequester(activeFocus) else Modifier, horizontal = true) { onPick(id) }
             }
-            PhoneSearchItem(true, Modifier, horizontal = true)
+            if (isTvDevice(ctx)) PhoneSearchItem(true, Modifier, horizontal = true)
         }
         return
     }
@@ -286,9 +288,9 @@ fun Sidebar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier, activeFocus: Foc
                     SideItem(id, MENU_LABELS[id], id == tab, expanded, if (id == anchorId) Modifier.focusRequester(activeFocus) else Modifier) { onPick(id) }
                 }
             }
-            // At the very bottom: phone search (QR code), so you can type on the phone instead of with the remote
+            // At the very bottom: phone search (QR code), so you can type on the phone instead of with the remote (TV only)
             Spacer(Modifier.weight(1f))
-            PhoneSearchItem(expanded, Modifier.padding(bottom = dpx(22)))
+            if (isTvDevice(ctx)) PhoneSearchItem(expanded, Modifier.padding(bottom = dpx(22)))
         }
     }
 }
