@@ -66,25 +66,22 @@ private val CATS = listOf(
     Cat(AIcon.Lock, "Jugendschutz", "PIN, Inhalte ab 18"),
     Cat(AIcon.Storage, "Speicher", "Cache, Verlauf, Fortsetzen"),
     Cat(AIcon.Pulse, "Diagnose", "Status und Fehlersuche"),
-    Cat(AIcon.Download, "Listen importieren", "Letterboxd, MyAnimeList, Trakt"),
     Cat(AIcon.Live, "Boomer Mode", "Ganz einfach: große Kacheln zum Auswählen"),
     Cat(AIcon.Sliders, "Startseite anpassen", "Reihen und Widgets wählen und ordnen"),
     Cat(AIcon.Live, "Sports Hub", "Sportarten, Wettbewerbe, Hinweise, Bereiche"),
     Cat(AIcon.Info, "Über NexTV", "Version, Quellen, Updates"),
     // Resets every settings tab at once (each tab 0..8 has its own reset for just that tab)
-    Cat(AIcon.Warning, "Alles zurücksetzen", "Alle Einstellungen auf Standard"),
-    // Donate is always the very last entry
-    Cat(AIcon.HeartFilled, "Spende", "Unterstütze NexTV")
+    Cat(AIcon.Warning, "Alles zurücksetzen", "Alle Einstellungen auf Standard")
 )
 
 /** Open a settings page directly (e.g. profile circle at the top with only one profile: page "Profiles"). */
 object SettingsNav {
     const val PROFILES = 10
-    const val HOME = 17
-    /** "Reset all settings" page; the donate page is always the last one (one after this). */
-    const val RESET_ALL = 20
+    const val HOME = 16
+    /** "Reset all settings" page. */
+    const val RESET_ALL = 19
     /** T-049d: Settings > Sports Hub. */
-    const val SPORT = 18
+    const val SPORT = 17
     var openPage by androidx.compose.runtime.mutableIntStateOf(-1)
 }
 
@@ -157,13 +154,11 @@ fun SettingsHub(onAdd: () -> Unit, reload: () -> Unit) {
                 12 -> ParentalPage(ctx) { page = -1 }
                 13 -> StoragePage(ctx)
                 14 -> DiagPage(ctx, reload)
-                15 -> ListImportPage(ctx)
-                16 -> BoomerPage(ctx) { page = -1 }
+                15 -> BoomerPage(ctx) { page = -1 }
                 SettingsNav.HOME -> HomeLayoutPage(ctx)
                 SettingsNav.SPORT -> SportSettingsPage(ctx)
-                19 -> AboutPage(ctx)
+                18 -> AboutPage(ctx)
                 SettingsNav.RESET_ALL -> ResetAllPage(ctx)
-                SettingsNav.RESET_ALL + 1 -> DonateSection(ctx)
             }
             // Every settings tab ends with a way back to the defaults. It resets only the settings of the tab that is open.
             if (SettingsResetLogic.hasReset(page)) {
@@ -677,7 +672,7 @@ private fun MenuPage(ctx: Context) {
 
 @Composable
 private fun PlayerPage(ctx: Context) {
-    SettingsTabs(listOf("Wiedergabe", "Intro und nächste Folge", "Uhr im Bild", "Netzwerk und Bildrate", "Zusatzbild", "Quelle & Qualität"), "player") { tab ->
+    SettingsTabs(listOf("Wiedergabe", "Intro und nächste Folge", "Netzwerk und Bildrate", "Zusatzbild", "Quelle & Qualität"), "player") { tab ->
     if (tab == 0) {
     val steps = listOf(5, 10, 15, 30, 60)
     val hides = listOf(3, 4, 5, 6, 8, 10, 15)
@@ -711,36 +706,6 @@ private fun PlayerPage(ctx: Context) {
     }
     }
     if (tab == 2) {
-    if (AppSettings.clockOn) { Text("Vorschau", color = Muted, fontSize = 14.sp); ClockSample() }
-    ToggleRow("Uhrzeit im Bild", "Zeigt die aktuelle Uhrzeit beim Abspielen in einer Ecke (nicht, solange die Steuerleiste offen ist).", AppSettings.clockOn) {
-        AppSettings.setClock(ctx, it, AppSettings.clockPos, AppSettings.clockOpacity, AppSettings.clockSize)
-    }
-    if (AppSettings.clockOn) {
-        val poss = listOf("Oben rechts", "Oben links", "Unten rechts", "Unten links")
-        SelectRow("Uhrzeit: Ort", poss[AppSettings.clockPos], poss, AppSettings.clockPos) {
-            AppSettings.setClock(ctx, true, it, AppSettings.clockOpacity, AppSettings.clockSize)
-        }
-        val ops = listOf(20, 30, 40, 50, 60, 70, 80, 90, 100)
-        SelectRow("Uhrzeit: Schrift-Deckkraft", "${AppSettings.clockOpacity} %", ops.map { "$it %" }, ops.indexOf(AppSettings.clockOpacity).let { if (it < 0) 5 else it }) {
-            AppSettings.setClock(ctx, true, AppSettings.clockPos, ops[it], AppSettings.clockSize)
-        }
-        val sizes = listOf("Klein", "Mittel", "Groß")
-        SelectRow("Uhrzeit: Größe", sizes[AppSettings.clockSize], sizes, AppSettings.clockSize) {
-            AppSettings.setClock(ctx, true, AppSettings.clockPos, AppSettings.clockOpacity, it)
-        }
-        ToggleRow("Uhrzeit: Hintergrund", "Dunkler Kasten hinter der Uhr. Aus = nur die Zahlen.", AppSettings.clockBg) {
-            AppSettings.setClockBg(ctx, it, AppSettings.clockBgOpacity)
-        }
-        if (AppSettings.clockBg) {
-            val bops = listOf(10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
-            SelectRow("Uhrzeit: Hintergrund-Deckkraft", "${AppSettings.clockBgOpacity} %", bops.map { "$it %" }, bops.indexOf(AppSettings.clockBgOpacity).let { if (it < 0) 3 else it }) {
-                AppSettings.setClockBg(ctx, true, bops[it])
-            }
-        }
-        Hint("Die Uhr folgt der Zeitzone und dem 12/24-Stunden-Format aus den Einstellungen. Im Player geht es auch über Einstellungen > Uhrzeit.")
-    }
-    }
-    if (tab == 3) {
     val bufNames = listOf("Automatisch", "Normal", "Groß", "Sehr groß")
     SelectRow("Puffer (bei langsamem Internet)", bufNames[AppSettings.bufferMode], bufNames, AppSettings.bufferMode) { AppSettings.setBufferMode(ctx, it) }
     Hint("Ein größerer Puffer lädt mehr Film im Voraus und verhindert Ruckeln bei schwacher Leitung; dafür dauert der Start etwas länger und es wird mehr Speicher gebraucht. „Automatisch“ beginnt normal und vergrößert den Puffer von selbst, wenn es mehrfach ruckelt (aktuell Stufe ${AppSettings.bufferLearned}). Gilt ab dem nächsten gestarteten Titel.")
@@ -749,14 +714,14 @@ private fun PlayerPage(ctx: Context) {
     }
     Hint("Intro-Zeiten stammen aus der Community-Datenbank TheIntroDB und gibt es nicht für jede Serie. Die Stream-Info erscheint nur bei Filmen und Serien.")
     }
-    if (tab == 4) {
+    if (tab == 3) {
     DualPrefs.init(ctx)
     SelectRow("Anordnung", DualPrefs.ARRANGE_NAMES[DualPrefs.split], DualPrefs.ARRANGE_NAMES, DualPrefs.split) { DualPrefs.set(ctx, split = it) }
     SelectRow("Fenstergröße", DualPrefs.SIZE_NAMES[DualPrefs.size], DualPrefs.SIZE_NAMES, DualPrefs.size) { DualPrefs.set(ctx, size = it) }
     SelectRow("Position", DualPrefs.CORNER_NAMES[DualPrefs.corner], DualPrefs.CORNER_NAMES, DualPrefs.corner) { DualPrefs.set(ctx, corner = it) }
     Hint("Gilt für Bild-in-Bild. Deine Auswahl wird gespeichert.")
     }
-    if (tab == 5) {
+    if (tab == 4) {
     SourceSettingsSection(ctx)
     DeadLinksSection(ctx)
     }
