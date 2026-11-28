@@ -376,7 +376,6 @@ internal fun PinPad(title: String, hint: String?, error: String?, onSubmit: (Str
     }
 }
 
-@Composable
 
 
 @Composable
@@ -919,7 +918,6 @@ private fun DesignPage(ctx: Context) {
     }
 }
 
-@Composable
 
 
 @Composable
@@ -1437,7 +1435,6 @@ private fun settingsToast(ctx: Context, message: String) {
 }
 
 /** "Reset all settings": its own settings tab. The reset only runs after the confirmation dialog. */
-@Composable
 
 
 /** Confirmation before everything is reset. Focus starts on "Abbrechen", so a stray OK press cannot reset anything. */
