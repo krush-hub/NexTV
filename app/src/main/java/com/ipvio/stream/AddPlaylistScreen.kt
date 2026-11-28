@@ -99,7 +99,7 @@ fun AddPlaylistScreen(onDone: () -> Unit) {
         receiver.onList = { name, bytes ->
             Handler(Looper.getMainLooper()).post { ListImportApply.run(ctx, name, bytes) }
         }
-        serving = receiver.start()
+        serving = if (isTvDevice(ctx)) receiver.start() else false
         onDispose { receiver.stop() }
     }
     val canCancel = PlaylistStore.lists.isNotEmpty() || PlaylistStore.channels.isNotEmpty()
@@ -208,7 +208,7 @@ fun AddPlaylistScreen(onDone: () -> Unit) {
                     // Round 20: M3U file from the device (USB stick, Downloads …); on devices without a file picker via the phone page
                     FocusButton("Datei vom Gerät", compact = true) {
                         try { pickFile.launch(arrayOf("*/*")) }
-                        catch (e: Exception) { PlaylistStore.error = "Auf diesem Gerät gibt es keine Dateiauswahl. Lade die Datei über die Handy-Seite rechts hoch." }
+                        catch (e: Exception) { PlaylistStore.error = if (isTvDevice(ctx)) "Auf diesem Gerät gibt es keine Dateiauswahl. Lade die Datei über die Handy-Seite rechts hoch." else "Auf diesem Gerät gibt es keine Dateiauswahl." }
                     }
                 }
             } else if (NexTv.locked) {
@@ -275,12 +275,12 @@ fun AddPlaylistScreen(onDone: () -> Unit) {
             if (!NexTv.locked) Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
                 FocusButton("Sicherung von anderem Gerät einspielen", compact = true) {
                     try { pickBackup.launch(arrayOf("*/*")) }
-                    catch (e: Exception) { PlaylistStore.error = "Auf diesem Gerät gibt es keine Dateiauswahl. Spiele die Sicherung über die Handy-Seite rechts ein." }
+                    catch (e: Exception) { PlaylistStore.error = if (isTvDevice(ctx)) "Auf diesem Gerät gibt es keine Dateiauswahl. Spiele die Sicherung über die Handy-Seite rechts ein." else "Auf diesem Gerät gibt es keine Dateiauswahl." }
                 }
             }
         }
-        // Right: instructions for input on the phone
-        if (!compact && !NexTv.locked) PhoneCard(Modifier.weight(1f), if (serving && ip != null) "http://" + ip + ":" + receiver.port else null, receiver.code)
+        // Right: instructions for input on the phone (TV only: on a phone this card makes no sense)
+        if (!compact && !NexTv.locked && isTvDevice(ctx)) PhoneCard(Modifier.weight(1f), if (serving && ip != null) "http://" + ip + ":" + receiver.port else null, receiver.code)
     }
     }
 }
