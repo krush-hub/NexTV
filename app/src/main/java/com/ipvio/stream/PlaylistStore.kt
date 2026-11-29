@@ -367,7 +367,10 @@ object PlaylistStore {
         multi = MultiLogic.decodeKeys(p.getString("multi", null))
         initHealth(c)
         syncFailover(c)
-        if (enc == null && lists.isNotEmpty()) persist(c)   // taking over the old plaintext list (after "active" is set)
+        // Take over the old plaintext list, and make sure the plain-text fallback exists even when the
+        // encrypted list decrypts fine: if the keystore key is ever lost (e.g. after an update on some
+        // boxes), the login is recovered from it instead of showing the login screen.
+        if (lists.isNotEmpty() && (enc == null || p.getString("lists", null) == null)) persist(c)
     }
 
     /** Delete leftovers of aborted downloads older than two days (a raw file can be over 200 MB). */
