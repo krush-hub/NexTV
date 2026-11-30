@@ -159,4 +159,5 @@ Playlist-Zwischenspeicher¦Cache da playlist
 Schneller Start ohne Wartezeit¦Início rápido sem espera
 Bilder¦Imagens
 Zwischengespeicherte Cover und Hintergründe¦Capas e planos de fundo em cache
+In dieser Kategorie suchen…¦Buscar nesta categoria…
 """

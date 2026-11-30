@@ -63,7 +63,6 @@ import androidx.compose.ui.platform.LocalContext
  */
 @Composable
 fun SportTab(live: List<Item>, onPlay: (Item, List<Item>) -> Unit) {
-    SideEffect { ContentFocus.tab = MenuLogic.SPORT }
     val ctx = LocalContext.current
     SportFavs.init(ctx)
     SportLeagues.init(ctx)

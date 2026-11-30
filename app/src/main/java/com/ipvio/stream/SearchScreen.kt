@@ -267,11 +267,6 @@ fun SearchScreen(
             Column(Modifier.weight(1f).fillMaxHeight().padding(top = resultsTop)) {
                 CompositionLocalProvider(LocalSearchFocus provides { focusItem = it }) {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state, contentPadding = PaddingValues(bottom = 48.dp)) {
-                if (fl == 4) item(key = "hubbtn") {
-                    Row(Modifier.padding(horizontal = DS.PageX, vertical = 6.dp)) {
-                        PillButton("Sports Hub öffnen", icon = AIcon.Live) { onTab(MenuLogic.SPORT) }
-                    }
-                }
                 if (q.length < 2) {
                     val hm = hist.filter { it.kind == Kind.MOVIE }
                     val hs = hist.filter { it.kind == Kind.SERIES }

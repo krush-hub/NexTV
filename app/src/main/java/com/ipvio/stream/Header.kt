@@ -38,9 +38,8 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import kotlinx.coroutines.launch
 
-/** Targets in the header that other parts address directly (e.g. "Show all" of the first row: Up = profile). */
+/** Targets in the header that other parts address directly (e.g. "Show all" of the first row: Up = first tab). */
 object HeaderFocus {
-    val profile = FocusRequester()
     val firstTab = FocusRequester()
     /** Tab that is highlighted again after coming back (e.g. from "All movies"). */
     var returnTo: String? = null
@@ -50,16 +49,13 @@ object HeaderFocus {
 class HeaderTab(val label: String, val icon: AIcon, val id: String, val onClick: () -> Unit)
 
 /**
- * Header (round 14): search field, on movies/series the tabs, on the right "View" (card size/images), bell (reminders)
- * and the profile circle. The functions behind it already existed; only tabs and View are new.
+ * Header: search field, on movies/series the tabs. Profile, notifications and clock were removed
+ * (user's wish, 29/11/2026): they added nothing and only cluttered the header.
  */
 @Composable
 fun HeaderBar(
     modifier: Modifier,
     onSearch: () -> Unit,
-    onReminder: (Reminder) -> Unit,
-    onProfile: () -> Unit,
-    onNewEpisode: (String) -> Unit = {},
     tabs: List<HeaderTab> = emptyList(),
     showView: Boolean = false,
     firstIsContent: Boolean = false,
@@ -88,14 +84,6 @@ fun HeaderBar(
             if (areaTab in 1..2) AreaPlaylistPill(areaTab) else PlaylistSwitchButton()
             Spacer(Modifier.width(dpx(14)))
         }
-        // Time and date right next to the notification bell (the only clock on screen)
-        if (General.showClock) {
-            ClockPill()
-            Spacer(Modifier.width(dpx(14)))
-        }
-        BellButton(onReminder, onNewEpisode)
-        Spacer(Modifier.width(dpx(14)))
-        ProfileCircle(onProfile)
     }
 }
 
@@ -256,69 +244,6 @@ private fun ChoiceChip(label: String, selected: Boolean, modifier: Modifier, onC
     }
 }
 
-@Composable
-private fun BellButton(onReminder: (Reminder) -> Unit, onNewEpisode: (String) -> Unit) {
-    val ctx = androidx.compose.ui.platform.LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var open by remember { mutableStateOf(false) }
-    var upStatus by remember { mutableStateOf("") }
-    val list = Reminders.list.sortedBy { it.start }
-    val news = NewEpisodes.list.toList()
-    val upd = AppUpdate.available
-    Box {
-        RoundHeaderButton(AIcon.Bell, onClick = { open = true }) {
-            // Dot: red for new episodes or an app update, otherwise in the design color once reminders are set
-            if (list.isNotEmpty() || news.isNotEmpty() || upd != null) Box(Modifier.padding(start = dpx(22), bottom = dpx(22)).size(dpx(9)).clip(CircleShape).background(if (news.isNotEmpty() || upd != null) Color(0xFFFF5A5F) else Accent1))
-        }
-        if (open) {
-            if (list.isEmpty() && news.isEmpty() && upd == null) OptionPopup(listOf("Keine Benachrichtigungen"), -1, { open = false }, listOf(AIcon.BellOff)) { open = false }
-            else {
-                // First an app update, then new episodes of favorite series, then the reminders for shows
-                val up = if (upd != null) listOf(Lang.tr("Update verfügbar: Version {0}").replace("{0}", upd.name) + (if (upStatus.isNotEmpty()) "  ·  " + Lang.tr(upStatus) else "")) else emptyList()
-                val labels = up + news.map { it.title + "  ·  " + Lang.tr(NewEpisodeLogic.text(it)) } +
-                    list.map { dayLabel(it.start) + "  " + hhmm(it.start) + "  ·  " + it.title + "  ·  " + it.chTitle }
-                val icons = up.map { AIcon.Sparkle } + news.map { AIcon.Sparkle } + list.map { AIcon.Bell }
-                OptionPopup(labels, -1, { open = false }, icons) { i0 ->
-                    open = false
-                    if (upd != null && i0 == 0) {
-                        scope.launch {
-                            AppUpdate.downloadAndInstall(ctx, upd) { st ->
-                                upStatus = st
-                                if (!st.startsWith("Lade")) android.widget.Toast.makeText(ctx, Lang.tr(st), android.widget.Toast.LENGTH_LONG).show()
-                            }
-                        }
-                        android.widget.Toast.makeText(ctx, Lang.tr("Update wird geladen …"), android.widget.Toast.LENGTH_SHORT).show()
-                        return@OptionPopup
-                    }
-                    val i = i0 - up.size
-                    if (i < news.size) onNewEpisode(news[i].id) else onReminder(list[i - news.size])
-                }
-            }
-        }
-    }
-}
-
-/** Clock next to the profile (setting "Show clock", default on). Follows the time zone and time format from the settings. */
-@Composable
-private fun ClockPill() {
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(60_000L - now % 60_000L + 50L)
-        }
-    }
-    val h24 = when (General.timeFmt) { 1 -> true; 2 -> false; else -> General.sys24 }
-    val fmt = java.text.SimpleDateFormat(if (h24) "HH:mm" else "h:mm a", java.util.Locale.getDefault())
-    fmt.timeZone = General.zone()
-    val dfmt = java.text.SimpleDateFormat("EEE, d. MMM", java.util.Locale.getDefault())
-    dfmt.timeZone = General.zone()
-    Column(horizontalAlignment = Alignment.End) {
-        Text(fmt.format(java.util.Date(now)), color = Color.White, fontSize = spx(20), fontWeight = FontWeight.SemiBold, maxLines = 1, raw = true)
-        Text(dfmt.format(java.util.Date(now)), color = Tok.TextLow, fontSize = spx(12), maxLines = 1, raw = true)
-    }
-}
-
 /**
  * Playlist selection for movies and series (separate per area): "All playlists" or one of the shown playlists.
  * A playlist that is not shown is activated and loaded (as in Live TV).
@@ -361,8 +286,3 @@ private fun PlaylistSwitchButton() {
     }
 }
 
-/** Profile: only a circle with a person icon (round 14, without "Hello, name"). */
-@Composable
-private fun ProfileCircle(onClick: () -> Unit) {
-    RoundHeaderButton(AIcon.Person, Modifier.focusRequester(HeaderFocus.profile), onClick = onClick)
-}

@@ -80,11 +80,10 @@ private val TILE_COLORS = listOf(
 @Composable
 fun CategoriesScreen(
     req: CatReq, tab: Int,
-    onPick: (String, List<Item>, Int) -> Unit, onOpen: (Item) -> Unit,
+    onPick: (String, List<Item>, Int) -> Unit,
     onBack: () -> Unit, onGoTab: (Int) -> Unit
 ) {
     val ctx = LocalContext.current
-    CatPrefs.init(ctx)
     var mode by remember { mutableIntStateOf(if (AppSettings.ipvioFilter && req.ipvio.isNotEmpty()) 0 else 1) }
     var az by remember { mutableStateOf(false) }
     val area = req.area
@@ -136,16 +135,9 @@ fun CategoriesScreen(
         top + base
     }
     val restoring = remember { CatMemory.restore[req.title] == true }
-    var bgItem by remember { mutableStateOf<Item?>(null) }
     LaunchedEffect(Unit) { if (!restoring) runCatching { firstFocus.requestFocus() } }
 
     Box(Modifier.fillMaxSize().background(Bg)) {
-        if (CatPrefs.listView) {
-            bgItem?.let { MetaRepo.cached(it)?.backdrop }?.let {
-                AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.25f)
-            }
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Bg.copy(alpha = .97f), Bg.copy(alpha = .6f)))))
-        }
         Column(Modifier.fillMaxSize().sidebarPad().padding(horizontal = 32.dp, vertical = DS.PageY)) {
             Text(req.title, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(10.dp))
@@ -167,14 +159,6 @@ fun CategoriesScreen(
                         val sorts = listOf("Standard", "A–Z")
                         DropdownPill("Sortierung", sorts[if (az) 1 else 0], sorts, if (az) 1 else 0, icon = FIcon.Sort) { az = it == 1 }
                     }
-                    val views = listOf("Liste", "Kacheln")
-                    DropdownPill("Ansicht", views[if (CatPrefs.listView) 0 else 1], views, if (CatPrefs.listView) 0 else 1, icon = FIcon.View) { CatPrefs.set(ctx, it == 0) }
-                    if (CatPrefs.listView) {
-                        val pr = listOf(0, 4, 5, 6, 7)
-                        val prl = pr.map { if (it == 0) "Auto (5)" else "$it" }
-                        val pi = pr.indexOf(General.perRow).let { if (it < 0) 0 else it }
-                        DropdownPill("Spalten", prl[pi], prl, pi, icon = FIcon.View) { General.setPerRow(ctx, pr[it]) }
-                    }
                     Text("${entries.size} Kategorien", color = Muted, fontSize = 14.sp)
                 }
             }
@@ -184,27 +168,14 @@ fun CategoriesScreen(
                 if (mode == 0 && Classifier.running) Text("Genres werden gerade im Hintergrund erkannt. Die Kategorien erscheinen nach und nach.", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
                 // Auto genres: titles sorted by rating (best first); provider categories keep their sorting
                 val catSort = if (mode == 0) 2 else req.sort
-                // Menu key / long OK on a provider category: move it (switches to the own order)
-                val onMove: ((String, Int) -> Unit)? = if (saved && area != null) { name, how ->
-                    val names = map.keys.toList()
-                    when (how) {
-                        MOVE_TOP -> CatOrder.toTop(ctx, area, names, name)
-                        MOVE_BOTTOM -> CatOrder.toBottom(ctx, area, names, name)
-                        else -> CatOrder.move(ctx, area, names, name, how)
-                    }
-                } else null
-                val title = if (openFolder != null) req.title + "  ·  " + openFolder.prefix else req.title
-                if (CatPrefs.listView) ListMode(title, entries, catSort, firstFocus, pillFocus, pickOrOpen, onOpen, onMove, mode == 1) { bgItem = it }
-                else TileMode(entries, catSort, firstFocus, pickOrOpen)
+                // Categories always show as blocks (tiles) — the standard display (user's wish, 29/11/2026)
+                TileMode(entries, catSort, firstFocus, pickOrOpen)
             }
         }
         Sidebar(tab, onGoTab, Modifier.align(SidebarPrefs.align()), sideFocus) { inSidebar = it }
     }
 }
 
-/** Codes for onMove in [ListMode] besides a plain step (-1 / +1). */
-private const val MOVE_TOP = Int.MIN_VALUE
-private const val MOVE_BOTTOM = Int.MAX_VALUE
 
 object CatMemory {
     val sel = HashMap<String, Int>()
@@ -218,209 +189,6 @@ object CatMemory {
         selName.clear()
         item.clear()
         restore.clear()
-    }
-}
-
-@Composable
-private fun ListMode(
-    title: String, entries: List<Pair<String, List<Item>>>, sort: Int, firstFocus: FocusRequester, pillFocus: FocusRequester,
-    onPick: (String, List<Item>, Int) -> Unit, onOpen: (Item) -> Unit,
-    onMove: ((String, Int) -> Unit)?, provider: Boolean, onFocusItem: (Item) -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    // #65: restore the category by its name first; the index is only the fallback (rows can move or change)
-    val byName = CatMemory.selName[title]?.let { n -> entries.indexOfFirst { it.first == n } }?.takeIf { it >= 0 }
-    var sel by remember { mutableIntStateOf(byName ?: (CatMemory.sel[title] ?: 0).coerceIn(0, maxOf(entries.lastIndex, 0))) }
-    var inPreview by remember { mutableStateOf(false) }
-    var pendingPreview by remember { mutableStateOf(false) }
-    var focusedItem by remember { mutableStateOf<Item?>(null) }
-    val cur = entries.getOrNull(sel)
-    val firstPreview = remember { FocusRequester() }
-    val restoreReq = remember { FocusRequester() }
-    val restoreIdx = remember {
-        if (CatMemory.restore.remove(title) == true) CatMemory.item[title + "|" + (entries.getOrNull(sel)?.first ?: "")] else null
-    }
-    val catState = rememberLazyListState(maxOf(sel - 3, 0))
-    val previewState = remember(cur?.first) { androidx.compose.foundation.lazy.grid.LazyGridState() }
-    // Stalker portal: titles of the category loaded on demand belong to it (see [StalkerMore])
-    val more = cur?.let { StalkerMore.added[it.first] }
-    val prev = remember(cur?.first, cur?.second, more) {
-        val c = cur
-        if (c == null) emptyList<Item>()
-        else if (isTopEntry(c.first)) c.second.take(40)
-        else StalkerMore.withAdded(c.first, c.second).takeLast(40).reversed()
-    }
-    val ctx = LocalContext.current
-    // Stayed on the category briefly: fetch the next portion from the portal (not while scrolling quickly)
-    LaunchedEffect(cur?.first) {
-        val c = cur ?: return@LaunchedEffect
-        if (isTopEntry(c.first)) return@LaunchedEffect
-        kotlinx.coroutines.delay(600)
-        StalkerMore.prefetch(ctx, c.first, c.second.mapTo(HashSet()) { it.kind })
-    }
-    SideEffect {
-        CatMemory.sel[title] = sel
-        cur?.first?.let { CatMemory.selName[title] = it }
-    }
-    // Unique row keys (a provider category could be called like a top entry)
-    val rowKeys = remember(entries) { val seen = HashSet<String>(); entries.mapIndexed { i, e -> if (seen.add(e.first)) e.first else e.first + "#" + i } }
-    // After moving a category the selection follows it to its new place
-    var movedName by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(entries) {
-        val m = movedName ?: return@LaunchedEffect
-        movedName = null
-        val j = entries.indexOfFirst { it.first == m }
-        if (j >= 0) {
-            sel = j
-            // Keep the moved row in view (moving to the top or the bottom jumps far)
-            if (catState.layoutInfo.visibleItemsInfo.none { it.index == j }) catState.scrollToItem(maxOf(j - 3, 0))
-        }
-    }
-    // Issue 19: "Move with Up/Down" lets the category float: Up/Down move it, OK or Back puts it down
-    var floating by remember { mutableStateOf<String?>(null) }
-    BackHandler(enabled = floating != null) { floating = null }
-    BackHandler(enabled = inPreview) { runCatching { firstFocus.requestFocus() } }
-    LaunchedEffect(cur?.first) {
-        focusedItem = prev.firstOrNull()
-        focusedItem?.let(onFocusItem)
-    }
-    LaunchedEffect(Unit) {
-        if (restoreIdx != null && restoreIdx in prev.indices) {
-            previewState.scrollToItem(restoreIdx)
-            withFrameNanos { }
-            withFrameNanos { }
-            runCatching { (if (restoreIdx == 0) firstPreview else restoreReq).requestFocus() }
-        }
-    }
-    LaunchedEffect(sel, pendingPreview) {
-        if (pendingPreview) {
-            catState.scrollToItem(maxOf(sel - 3, 0))
-            withFrameNanos { }
-            withFrameNanos { }
-            runCatching { firstPreview.requestFocus() }
-            pendingPreview = false
-        }
-    }
-    fun focusPreview() {
-        scope.launch {
-            previewState.scrollToItem(0)
-            withFrameNanos { }
-            runCatching { firstPreview.requestFocus() }
-        }
-    }
-    Row(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.width(250.dp).fillMaxHeight(), state = catState, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            itemsIndexed(entries, key = { i, e -> rowKeys.getOrElse(i) { e.first + "#" + i } }) { i, e ->
-                var moveMenu by remember { mutableStateOf(false) }
-                val all = if (isTopEntry(e.first)) e.second else StalkerMore.withAdded(e.first, e.second)
-                val isFloating = floating == e.first
-                val privKind = if (provider && !isTopEntry(e.first)) e.second.firstOrNull()?.kind else null
-                Box {
-                    CatListRow(
-                        e.first, StalkerMore.total(ctx, e.first, setOfNotNull(e.second.firstOrNull()?.kind)) ?: all.size, i == sel,
-                        (if (i == sel) Modifier.focusRequester(firstFocus) else Modifier).then(
-                            if (isFloating && onMove != null) Modifier.onPreviewKeyEvent { k ->
-                                // While floating every key belongs to the move: Up/Down move, OK puts it down, Left/Right do nothing
-                                if (k.type != KeyEventType.KeyDown) return@onPreviewKeyEvent k.key != Key.Back
-                                when (k.key) {
-                                    Key.DirectionUp -> { movedName = e.first; onMove(e.first, -1); true }
-                                    Key.DirectionDown -> { movedName = e.first; onMove(e.first, 1); true }
-                                    Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { floating = null; true }
-                                    Key.Back -> false
-                                    else -> true
-                                }
-                            } else Modifier
-                        ),
-                        onFocus = { sel = i }, onRight = { focusPreview() },
-                        onMenu = if ((onMove != null || privKind != null) && !isTopEntry(e.first)) ({ moveMenu = true }) else null,
-                        floating = isFloating
-                    ) { if (!isFloating) onPick(e.first, all, sortFor(e.first, sort)) }
-                    // Issue 19: the menu stays open while moving step by step; the row (and with it the menu) follows the category.
-                    // Provider categories also get "Privat machen" (T-028); genre lists have no private option.
-                    val moves = if (onMove != null) listOf("Mit Hoch/Runter verschieben", "Nach oben verschieben", "Nach unten verschieben", "An den Anfang verschieben", "Ans Ende verschieben") else emptyList()
-                    if (moveMenu) OptionPopup(
-                        moves + listOfNotNull(privKind?.let { if (PrivateCats.isPrivate(it, e.first)) "Nicht mehr privat" else "Privat machen" }),
-                        -1, { moveMenu = false }
-                    ) { k ->
-                        if (k >= moves.size || onMove == null) { moveMenu = false; privKind?.let { privateToggle(ctx, it, e.first) } }
-                        else {
-                            movedName = e.first
-                            when (k) {
-                                0 -> { moveMenu = false; floating = e.first }
-                                1 -> onMove(e.first, -1)
-                                2 -> onMove(e.first, 1)
-                                3 -> { moveMenu = false; onMove(e.first, MOVE_TOP) }
-                                else -> { moveMenu = false; onMove(e.first, MOVE_BOTTOM) }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        BoxWithConstraints(Modifier.weight(1f).fillMaxHeight().padding(start = 24.dp).onFocusChanged { inPreview = it.hasFocus }) {
-            // Grid: 2 rows with large covers (default 5 columns = 10 titles), columns adjustable in the "View" button
-            val cols = if (General.perRow > 0) General.perRow.coerceIn(3, 7) else 5
-            val gap = 14.dp
-            val byWidth = (maxWidth - gap * (cols - 1)) / cols
-            val posterW = minOf(byWidth, ((maxHeight - gap - 48.dp) / 2f) / 1.5f)
-            if (cur != null) Box(Modifier.fillMaxSize()) {
-                androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                    columns = androidx.compose.foundation.lazy.grid.GridCells.Fixed(cols),
-                    state = previewState,
-                    contentPadding = PaddingValues(vertical = 24.dp),
-                    horizontalArrangement = Arrangement.spacedBy(gap),
-                    verticalArrangement = Arrangement.spacedBy(gap),
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    itemsIndexed(prev) { i, item ->
-                        RowPosterCard(
-                            item, posterW,
-                            Modifier.onPreviewKeyEvent { ev ->
-                                if (ev.type == KeyEventType.KeyDown && ev.key == Key.DirectionUp && i < cols) {
-                                    runCatching { pillFocus.requestFocus() }; true
-                                } else false
-                            }.onFocusChanged {
-                                if (it.hasFocus) {
-                                    focusedItem = item; onFocusItem(item)
-                                    CatMemory.item[title + "|" + cur.first] = i
-                                }
-                            }
-                                .then(if (i == restoreIdx && i != 0) Modifier.focusRequester(restoreReq) else Modifier)
-                                .then(if (i == 0) Modifier.focusRequester(firstPreview) else Modifier),
-                            overlay = if (i % cols >= cols / 2) 2 else 1
-                        ) { CatMemory.restore[title] = true; onOpen(item) }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CatListRow(
-    name: String, count: Int, selected: Boolean, modifier: Modifier,
-    onFocus: () -> Unit, onRight: () -> Unit, onMenu: (() -> Unit)? = null, floating: Boolean = false, onClick: () -> Unit
-) {
-    var f by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(DS.RadiusS)
-    Row(
-        modifier.fillMaxWidth().clip(shape)
-            .then(if (onMenu != null && !floating) Modifier.favKeys(onMenu) else Modifier)
-            // Floating (being moved): lifted look, so it is clear that Up/Down now move the category
-            .graphicsLayer { if (floating) { scaleX = 1.04f; scaleY = 1.04f } }
-            .background(if (floating) Accent2.copy(alpha = 0.30f) else if (f) DS.Overlay4 else if (selected) DS.Overlay2 else Color.Transparent)
-            .border(DS.Border, if (f || floating) Accent2 else Color.Transparent, shape)
-            .onFocusChanged { f = it.isFocused; if (it.isFocused) onFocus() }
-            .onPreviewKeyEvent { k ->
-                if (k.type == KeyEventType.KeyDown && k.key == Key.DirectionRight && k.nativeKeyEvent.repeatCount == 0) { onRight(); true } else false
-            }
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(name, color = if (isTopEntry(name)) Accent2 else Color.White, fontSize = 14.sp, fontWeight = if (selected || isTopEntry(name)) FontWeight.Bold else FontWeight.Normal,
-            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        if (floating) AppIcon(AIcon.Sliders, Accent2, size = 16.dp) else Text("$count", color = Muted, fontSize = 13.sp)
     }
 }
 

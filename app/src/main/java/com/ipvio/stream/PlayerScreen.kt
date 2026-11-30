@@ -255,6 +255,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     var miniBar by remember { mutableStateOf(false) }
     var miniTick by remember { mutableIntStateOf(0) }
     var nextDismissed by remember { mutableStateOf(false) }
+    /** Credits countdown (user's wish, 29/11/2026): seconds left until the next episode starts. 0 = not counting. */
+    var outroLeft by remember { mutableIntStateOf(0) }
     // Guard: handle "end" only once per episode (the player's end event and the time trigger must not both fire)
     var endGuard by remember { mutableStateOf("") }
     // Live: how often the server ended the stream (reconnect, but not endlessly in circles)
@@ -663,7 +665,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
             showCats -> showCats = false
             showChannels -> showChannels = false
             controls -> controls = false
-            showNextCard -> nextDismissed = true
+            showNextCard || outroLeft > 0 -> { nextDismissed = true; outroLeft = 0 }
             cur.archive != null && curItem != null -> backToLive()
             else -> onBack()
         }
@@ -876,7 +878,7 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     LaunchedEffect(cur.url) {
         readyOnce = false; stalls = emptyList()
         retries = 0; msg = null; boomerFail = false; buffering = true; segs = emptyList(); pos = 0; dur = 0; buffered = 0
-        infoFor = ""; info = null; badges = emptyList(); nextDismissed = false
+        infoFor = ""; info = null; badges = emptyList(); nextDismissed = false; outroLeft = 0
         if (cur.live) bannerTick++
         scrubTarget = -1L
         liveEnds = 0
@@ -932,8 +934,21 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
     LaunchedEffect(activeSeg) {
         val s = activeSeg
         if (s != null && AppSettings.autoSkipIntro && s.label.startsWith("Intro")) player.seekTo(s.end)
-        // Credits start: go straight to the next episode (only if the credits time is known)
-        if (s != null && AppSettings.autoSkipOutro && s.label.startsWith("Abspann") && hasNext && !nextDismissed && player.isPlaying) playEpisode(epList[epIdx + 1])
+        // Credits start: show a 5 s countdown, then go to the next episode (user's wish, 29/11/2026).
+        // Only when the credits time is known, and never on the last episode of the season (hasNext).
+        if (s != null && AppSettings.autoSkipOutro && s.label.startsWith("Abspann") && hasNext && !nextDismissed && player.isPlaying) {
+            outroLeft = 5
+        } else if (s == null || !s.label.startsWith("Abspann")) {
+            outroLeft = 0
+        }
+    }
+    // Credits countdown: tick once a second; at zero jump to the next episode (unless dismissed)
+    LaunchedEffect(outroLeft) {
+        if (outroLeft <= 0) return@LaunchedEffect
+        delay(1000)
+        if (nextDismissed || !hasNext) { outroLeft = 0; return@LaunchedEffect }
+        if (outroLeft == 1) { outroLeft = 0; playEpisode(epList[epIdx + 1]) }
+        else outroLeft--
     }
     // Skip button: visible for 10 s, then hidden. If the control bar is opened in that time (or afterwards while the section runs)
     // it appears again.
@@ -1347,7 +1362,8 @@ fun PlayerScreen(req: PlayReq, zapList: List<Item>, liveAll: List<Item>, seriesI
                 val outro = seg0 != null && seg0.label.startsWith("Abspann") && hasNext
                 if (seg0 != null && !outro) PSkipPill(seg0.label + (if (!controls) "  (OK)" else "")) { skipSeg(seg0) }
                 if (outro || (showNextCard && hasNext && !controls)) {
-                    NextPill({ (dur - pos).coerceAtLeast(0L) }, AppSettings.autoNext, !controls) { playEpisode(epList[epIdx + 1]) }
+                    // During the credits countdown the pill shows it (5…1 s); otherwise the time until the episode ends
+                    NextPill({ if (outroLeft > 0) outroLeft * 1000L else (dur - pos).coerceAtLeast(0L) }, AppSettings.autoNext || outroLeft > 0, !controls) { outroLeft = 0; playEpisode(epList[epIdx + 1]) }
                 }
             }
         }

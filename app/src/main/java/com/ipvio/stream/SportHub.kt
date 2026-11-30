@@ -107,7 +107,6 @@ private val HUB_TABS = listOf("Übersicht", "Live", "Spielplan", "Ligen", "Teams
  */
 @Composable
 fun SportHub(live: List<Item>, onPlay: (Item, List<Item>) -> Unit) {
-    SideEffect { ContentFocus.tab = MenuLogic.SPORT }
     val ctx = LocalContext.current
     SportFavs.init(ctx)
     SportLeagues.init(ctx)

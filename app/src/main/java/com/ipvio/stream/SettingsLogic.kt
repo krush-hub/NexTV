@@ -45,6 +45,15 @@ object SettingsLogic {
         else -> false
     }
 
+    /** Are two moments on the same calendar day? Used so the startup refresh runs once a day
+     * (user's wish, 29/11/2026: first open of the day refreshes, regardless of the fixed time). */
+    fun sameDay(aMs: Long, bMs: Long, zone: TimeZone): Boolean {
+        if (aMs <= 0L) return false
+        val a = Calendar.getInstance(zone).apply { timeInMillis = aMs }
+        val b = Calendar.getInstance(zone).apply { timeInMillis = bMs }
+        return a.get(Calendar.YEAR) == b.get(Calendar.YEAR) && a.get(Calendar.DAY_OF_YEAR) == b.get(Calendar.DAY_OF_YEAR)
+    }
+
     /** Next scheduled time (null for "at every start" and "by hand only"). */
     fun nextDue(plan: UpdatePlan, lastMs: Long, nowMs: Long, zone: TimeZone): Long? = when (plan.mode) {
         1 -> if (lastMs <= 0L) nowMs else lastMs + plan.intervalH.coerceAtLeast(1) * 3_600_000L

@@ -257,7 +257,12 @@ private fun AppContent() {
         if (resumeAdd) return@LaunchedEffect
         PlaylistStore.savedUrl(ctx)?.let { u ->
             // T-048b: the plan of this playlist (its own, otherwise the general one)
-            val skip = !SettingsLogic.refreshDue(PlaylistRefresh.effective(ctx, u), PlaylistRefresh.lastFor(ctx, u), System.currentTimeMillis(), General.zone())
+            // Startup refresh, once a day (user's wish, 29/11/2026): refresh on the first open of the
+            // day even before the fixed scheduled time, but never twice on the same day.
+            val nowMs = System.currentTimeMillis()
+            val lastMs = PlaylistRefresh.lastFor(ctx, u)
+            val skip = !SettingsLogic.refreshDue(PlaylistRefresh.effective(ctx, u), lastMs, nowMs, General.zone()) &&
+                SettingsLogic.sameDay(lastMs, nowMs, General.zone())
             val ok = PlaylistStore.load(ctx, u, false, skip, startup = true)
             if (ok && !skip) PlaylistRefresh.markFor(ctx, u)
             // Other playlists with their own plan that is due: in the background, after the first screens
@@ -497,7 +502,6 @@ private fun AppContent() {
             c != null -> Box(Modifier.fillMaxSize().screenEnter()) { CategoriesScreen(
                 c, tab,
                 onPick = { name, list, sort -> browse = BrowseState(BrowseReq(name, list, sort)) },
-                onOpen = open,
                 onBack = { cats = null },
                 onGoTab = { if (it != MenuLogic.EPG) cats = null; goTab(it) }
             ) }

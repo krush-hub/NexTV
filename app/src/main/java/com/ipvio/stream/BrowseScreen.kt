@@ -47,6 +47,8 @@ class BrowseState(req0: BrowseReq) {
     /** Titles of the view; grows when a Stalker category is loaded further on opening ([StalkerMore]). */
     var req by mutableStateOf(req0)
     var sort by mutableIntStateOf(defaultSort(req.sort))
+    /** Text search inside this category (user's wish, 29/11/2026): filters by title. */
+    var query by mutableStateOf("")
     var minRi by mutableIntStateOf(0)
     var year by mutableStateOf("Alle")
     var genre by mutableStateOf<String?>(null)
@@ -67,7 +69,7 @@ class BrowseState(req0: BrowseReq) {
     internal var lastFacets: Pair<Int, Facets>? = null
 }
 
-internal data class BrowseKey(val sort: Int, val minRi: Int, val year: String, val genre: String?, val country: String?, val ver: Int, val source: Int = -1, val lang: String? = null, val cat: String? = null)
+internal data class BrowseKey(val sort: Int, val minRi: Int, val year: String, val genre: String?, val country: String?, val ver: Int, val source: Int = -1, val lang: String? = null, val cat: String? = null, val query: String = "")
 
 /** Choices for the filters (genres, countries, years) – from the titles of the list. */
 internal class Facets(val genres: List<String>, val countries: List<Pair<String, String>>, val years: List<String>)
@@ -92,9 +94,12 @@ object BrowsePrefs {
 
 internal val SORTS = listOf("Neu hinzugefügt", "Beliebtheit", "Rating: beste zuerst", "Rating: schwächste zuerst", "Jahr: neueste zuerst", "Jahr: älteste zuerst", "A–Z", "Z–A", "Playlist")
 
-/** Sort a list starts with: the fixed default from the settings, otherwise the one the tab brought along. */
+/** Sort a list starts with: "Newly added" (0) is the explicit default for category/home entry points
+ * (user's wish, 29/11/2026: opening a category shows the newest titles first); otherwise the fixed
+ * default from the settings, otherwise the one the tab brought along. */
 internal fun defaultSort(tabSort: Int): Int =
-    if (AppSettings.browseSort in SORTS.indices) AppSettings.browseSort else tabSort.coerceIn(0, SORTS.lastIndex)
+    if (tabSort == 0) 0
+    else if (AppSettings.browseSort in SORTS.indices) AppSettings.browseSort else tabSort.coerceIn(0, SORTS.lastIndex)
 private val RATING_LABELS = listOf("Alle", "≥ 5", "≥ 6", "≥ 7", "≥ 8", "≥ 9")
 private val RATING_VALUES = listOf(0.0, 5.0, 6.0, 7.0, 8.0, 9.0)
 private val DECADES = listOf("2020er", "2010er", "2000er", "1990er", "vor 1990")
@@ -146,10 +151,12 @@ private fun ofSource(items: List<Item>, k: Int): List<Item> {
 
 private fun filterAndSort(items: List<Item>, k: BrowseKey): List<Item> {
     val minR = RATING_VALUES[k.minRi]
+    val qWords = ChannelSearch.norm(k.query).split(' ').filter { it.isNotEmpty() }
     val f = ofSource(items, k.source).filter { i ->
         val m = MetaRepo.cached(i)
         val r = m?.score() ?: 0.0
         r >= minR &&
+            (qWords.isEmpty() || qWords.all { it in ChannelSearch.norm(i.title) }) &&
             (k.year == "Alle" || yearMatches(k.year, yearOf(i))) &&
             (k.genre == null || (m != null && Genres.categoriesOf(m).contains(k.genre))) &&
             (k.country == null || (m != null && m.countries.contains(k.country))) &&
@@ -214,7 +221,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
         val order = PlaylistStore.catOrder
         req.items.map { it.group }.filter { it.isNotBlank() }.distinct().sortedBy { order[it] ?: 1_000_000 }
     }
-    val key = BrowseKey(state.sort, state.minRi, state.year, state.genre, state.country, ver, state.source, state.lang, state.cat)
+    val key = BrowseKey(state.sort, state.minRi, state.year, state.genre, state.country, ver, state.source, state.lang, state.cat, state.query)
     val listOrNull by produceState(state.lastList?.takeIf { state.lastKey == key }, req, key) {
         value = withContext(Dispatchers.Default) { filterAndSort(req.items, key) }.also { state.lastKey = key; state.lastList = it }
     }
@@ -281,6 +288,11 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
                 ) {
                     item {
+                        // Search inside this category (user's wish, 29/11/2026): find a title without scrolling
+                        Field(state.query, { state.query = it.take(60) }, Lang.tr("In dieser Kategorie suchen…"),
+                            Modifier.width(dpx(300)).height(dpx(44)), height = 44.dp)
+                    }
+                    item {
                         DropdownPill("Sortierung", SORTS[state.sort], SORTS, state.sort,
                             active = state.sort != req.sort, modifier = Modifier.focusRequester(filterFocus), icon = FIcon.Sort) { state.sort = it }
                     }
@@ -327,7 +339,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     }
                     item {
                         FilterPill("Zurücksetzen", false, icon = FIcon.Reset) {
-                            state.minRi = 0; state.year = "Alle"; state.genre = null; state.country = null; state.cat = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.sort = defaultSort(req.sort)
+                            state.minRi = 0; state.year = "Alle"; state.genre = null; state.country = null; state.cat = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.query = ""; state.sort = defaultSort(req.sort)
                         }
                     }
                     // View and grid: rarely needed, hence at the very end
@@ -354,7 +366,7 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                 if (ready && list.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     EmptyState(AIcon.Sliders, "Keine Treffer", "Mit diesen Filtern gibt es hier keine Titel.", action = "Filter zurücksetzen") {
                         runCatching { filterFocus.requestFocus() }
-                        state.minRi = 0; state.year = "Alle"; state.genre = null; state.country = null; state.cat = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.sort = defaultSort(req.sort)
+                        state.minRi = 0; state.year = "Alle"; state.genre = null; state.country = null; state.cat = null; state.lang = null; BrowseLangPrefs.set(ctx, browseKind, null); state.source = -1; state.query = ""; state.sort = defaultSort(req.sort)
                     }
                 }
                 if (!ready) {

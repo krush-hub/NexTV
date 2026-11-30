@@ -310,16 +310,17 @@ fun HomeScreen(
 
     SideEffect { NavState.tab = tab; ContentFocus.tab = if (tab in 0 until MenuLogic.COUNT) tab else -1 }
 
-    // Header (search, reminders, profile) and quick access as in the design
-    var picker by remember { mutableStateOf(false) }
+    // Header (search) and quick access as in the design
     val ready = remember { mutableStateListOf<Item>() }
     // Also use the sizes of movies/series as a key: if the computed home screen arrives only after the list (and without trend titles,
     // i.e. the same empty trend list), the selection stayed empty and the big picture was missing.
     val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab) {
+        // Banner slides = the most recently added titles first (user's wish, 29/11/2026): the newest
+        // content is the highlight when opening, so it always looks fresh; trending fills up the rest.
         when (tab) {
-            1 -> (trendItems.filter { it.kind == Kind.MOVIE }.take(8) + rowMovies.takeLast(30).reversed())
-            2 -> (trendItems.filter { it.kind == Kind.SERIES }.take(8) + rowSeries.takeLast(30).reversed())
-            else -> (trendItems.take(8) + rowMovies.takeLast(25).reversed() + rowSeries.takeLast(15).reversed())
+            1 -> (rowMovies.takeLast(30).reversed() + trendItems.filter { it.kind == Kind.MOVIE }.take(8))
+            2 -> (rowSeries.takeLast(30).reversed() + trendItems.filter { it.kind == Kind.SERIES }.take(8))
+            else -> (rowMovies.takeLast(25).reversed() + rowSeries.takeLast(15).reversed() + trendItems.take(8))
         }.distinctBy { it.id }
     }
     // Movies/series: tabs at the top next to the search (instead of the big buttons under the picture)
@@ -380,16 +381,13 @@ fun HomeScreen(
         HeaderBar(
             m.onFocusChanged { inHeader = it.hasFocus },
             onSearch = { onTab(4) },
-            onReminder = { r -> byId[r.chId]?.let(onOpen) },
-            onNewEpisode = { id -> byId[id]?.let(onOpen) },
-            // Only one profile: go directly to the profile page of settings (before: general settings)
-            onProfile = { if (Profiles.list.size > 1) picker = true else { SettingsNav.openPage = SettingsNav.PROFILES; onTab(MenuLogic.SETTINGS) } },
             tabs = navTabs,
             areaTab = tab,
-            // Round 20: the View button is gone (now in Settings > View), only bell and profile at the top right
+            // Round 20: the View button is gone (now in Settings > View)
             showView = false,
-            // Without a big picture (no title images yet): the first tab is the target from the sidebar
-            firstIsContent = isVod && ready.isEmpty()
+            // Movies/series: entering from the sidebar lands on the first tab ("Categories") first,
+            // then down into the rows (user's wish, 29/11/2026)
+            firstIsContent = isVod
         )
     }
     // Tiles with real images from the own library (round 15): scene image of a top title per area,
@@ -586,7 +584,6 @@ fun HomeScreen(
                     }
                 }
                 tab == 3 -> LiveTab(live, liveP, favLive, onOpen, onPlayNow)
-                tab == MenuLogic.SPORT -> SportHub(live) { ch, l -> ZapContext.list = l; ZapContext.key = null; onOpen(ch) }
                 // The selected row stays in the lower half (PivotSpec); rows above are hidden so that at the top
                 // title and info of the selected title are free (billboard)
                 else -> CompositionLocalProvider(
@@ -681,28 +678,33 @@ fun HomeScreen(
                             val groups = if (isM) movieG else seriesG
                             if (ready.isNotEmpty()) item(key = "hero$tab") { Hero(ready.toList(), heroH, false, onOpen, onPlayNow, header, { heroScroll(states[tab]) }) { scope.launch { states[tab].animateScrollToItem(0) } } }
                             else item(key = "top$tab") { header(Modifier) }
-                            // Popular (trending, otherwise top rated) directly under the big picture. First row:
-                            // "Show all" up = profile at the top right, left = "To list" in the picture
+                            // Row order (user's wish, 29/11/2026, same for movies and series):
+                            // newly added, continue watching, recently watched, popular.
+                            // First row: "Show all" up = first header tab (Categories), left = "To list" in the picture
                             val tt = trendK
                             val pop = if (tt.size >= 5) tt else top
+                            if (base.isNotEmpty() && (if (isM) newMovies else newSeries).isNotEmpty()) item(key = "new$tab") {
+                                ItemsRow("Neu hinzugefügt", if (isM) newMovies else newSeries, cardW, onOpen,
+                                    upReq = HeaderFocus.firstTab, leftReq = if (ready.isNotEmpty()) HeroFocus.second else null) {
+                                    onBrowse(BrowseReq("Neu hinzugefügt · $noun", if (isM) rowMovies else rowSeries, SORT_NEW))
+                                }
+                            }
+                            val rl = resumeK
+                            if (rl.isNotEmpty()) item(key = "res$tab") { ResumeRow(rl, cardW, onResume) }
+                            val recent = histK
+                            if (recent.isNotEmpty()) item(key = "hr$tab") { ItemsRow("Zuletzt geschaut", recent, cardW, onOpen) { onBrowse(BrowseReq("Zuletzt geschaut · $noun", recent, SORT_PLAYLIST)) } }
                             if (pop.size >= 3) item(key = "pop$tab") {
-                                ItemsRow(if (isM) "Beliebte Filme" else "Beliebte Serien", pop, cardW, onOpen,
-                                    upReq = HeaderFocus.profile, leftReq = if (ready.isNotEmpty()) HeroFocus.second else null) {
+                                ItemsRow(if (isM) "Beliebte Filme" else "Beliebte Serien", pop, cardW, onOpen) {
                                     onBrowse(BrowseReq((if (isM) "Beliebte Filme" else "Beliebte Serien"), pop, SORT_PLAYLIST))
                                 }
                             }
                             if (base.isNotEmpty() && ready.isEmpty() && pop.size < 3) item(key = "hint$tab") { EmptyHint("Oben findest du alle $noun, Neuheiten, Top bewertet und Kategorien.") }
-                            val rl = resumeK
-                            if (rl.isNotEmpty()) item(key = "res$tab") { ResumeRow(rl, cardW, onResume) }
                             val wl = watchK
                             if (wl.isNotEmpty()) item(key = "wl$tab") { ItemsRow("Meine Liste", wl, cardW, onOpen) { onBrowse(BrowseReq("Meine Liste · $noun", wl, SORT_PLAYLIST)) } }
-                            val recent = histK
-                            if (recent.isNotEmpty()) item(key = "hr$tab") { ItemsRow("Zuletzt geschaut", recent, cardW, onOpen) { onBrowse(BrowseReq("Zuletzt geschaut · $noun", recent, SORT_PLAYLIST)) } }
                             if (base.isEmpty()) {
                                 item { EmptyHint("Keine $noun in dieser Playlist") }
                                 item { EmptyHint(CONTENT_MODE_HINT.format(if (isM) "Filme" else "Serien", "Nur Live TV")) }
                             }
-                            if (base.isNotEmpty() && (if (isM) newMovies else newSeries).isNotEmpty()) item(key = "new$tab") { ItemsRow("Neu hinzugefügt", if (isM) newMovies else newSeries, cardW, onOpen) { onBrowse(BrowseReq("Neu hinzugefügt · $noun", if (isM) rowMovies else rowSeries, SORT_NEW)) } }
                             if (top.size >= 8) item(key = "best$tab") { ItemsRow("Top bewertet", top, cardW, onOpen) { onBrowse(BrowseReq("Top bewertet · $noun", top, SORT_RATING)) } }
                             groups.entries.take(12).forEach { (g, l) -> item(key = "G$tab$g") { ItemsRow(g, l, cardW, onOpen) { onBrowse(BrowseReq(g, l, SORT_NEW)) } } }
                             if (groups.size > 12) item { EmptyHint("Weitere Kategorien findest du unter „Kategorien“ oben.") }
@@ -793,10 +795,6 @@ fun HomeScreen(
             }
             // Design settings: the preview stays fixed at the top right, the settings scroll away below
             if (DesignPreview.visible) DesignPreviewPanel(Modifier.align(Alignment.TopEnd).padding(top = dpx(84), end = DS.PageX))
-        }
-        if (picker) {
-            BackHandler { picker = false }
-            ProfilePicker { id -> picker = false; if (id != Profiles.active) Profiles.switchTo(ctx, id) }
         }
         Sidebar(
             tab,
@@ -923,13 +921,18 @@ private fun Hero(
 ) {
     val ctx = LocalContext.current
     var idx by remember { mutableIntStateOf(0) }
-    LaunchedEffect(featured.size, General.heroSec) {
-        while (featured.size > 1 && General.heroSec > 0) { delay(General.heroSec * 1000L); if (!Billboard.active) idx = (idx + 1) % featured.size }
+    // Auto-advance; the timer restarts whenever the slide changes (by hand or by itself)
+    LaunchedEffect(featured.size, General.heroSec, idx) {
+        if (featured.size > 1 && General.heroSec > 0) {
+            delay(General.heroSec * 1000L)
+            if (!Billboard.active) idx = (idx + 1) % featured.size
+        }
     }
     val item = featured[idx.coerceIn(0, featured.lastIndex)]
 
     // Picture across the full width (also behind the header), faded into the background at the left and bottom.
-    // Round 14: without arrows; the description has more width (up to about the middle of the picture) and is no longer cut off (max. 250 characters).
+    // Arrows next to the dots step through the slides by hand (user's wish, 29/11/2026); the description has
+    // more width (up to about the middle of the picture) and is no longer cut off (max. 250 characters).
     // Round 17c: parallax while scrolling (the constant zoom was removed for performance)
     Box(Modifier.fillMaxWidth().height(heroH).background(Bg).clipToBounds().onFocusChanged { if (it.hasFocus) Billboard.cardFocus = false }) {
         Crossfade(item, animationSpec = tween(1100), label = "heroBg") { c ->
@@ -982,6 +985,8 @@ private fun Hero(
             Modifier.align(Alignment.BottomEnd).padding(end = dpx(if (home) 33 else 42), bottom = dpx(if (home) 30 else 20)),
             horizontalArrangement = Arrangement.spacedBy(dpx(12)), verticalAlignment = Alignment.CenterVertically
         ) {
+            // Previous / next slide (user's wish, 29/11/2026): step through the banner by hand
+            HeroIconButton(AIcon.Left, h = 40) { idx = (idx - 1 + featured.size) % featured.size }
             // Active dot fills up until the next change (shows when the picture changes)
             val prog = remember(idx) { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(idx, General.heroSec) {
@@ -997,6 +1002,7 @@ private fun Hero(
                 }
                 else Box(Modifier.width(dpx(7)).height(dpx(7)).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .45f)))
             }
+            HeroIconButton(AIcon.Right, h = 40) { idx = (idx + 1) % featured.size }
         }
     }
 }

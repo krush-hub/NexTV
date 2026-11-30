@@ -5,7 +5,7 @@ package com.ipvio.stream
  * Guarantees: every area occurs exactly once, "Start" (0) and "Settings" (5) can never be hidden.
  */
 object MenuLogic {
-    const val COUNT = 11
+    const val COUNT = 10
     const val HOME = 0
     const val SEARCH = 4
     const val SETTINGS = 5
@@ -15,10 +15,9 @@ object MenuLogic {
     const val MYLIST = 8
     /** Round 15 (addendum 17): History – recently watched, movies and series separate. */
     const val VERLAUF = 9
-    /** Round 20: Sports – running and upcoming sports shows, sports channels. */
-    const val SPORT = 10
+    /** Sports was removed from the menu (user's wish, 29/11/2026): it added nothing and only weighed the app down. */
     /** As in the draft: Home, Live TV, movies, series, EPG, favorites, "Meine Liste", (search), settings. */
-    val DEFAULT_ORDER = listOf(0, 3, 1, 2, SPORT, EPG, FAVS, MYLIST, VERLAUF, SEARCH, 5)
+    val DEFAULT_ORDER = listOf(0, 3, 1, 2, EPG, FAVS, MYLIST, VERLAUF, SEARCH, 5)
     /**
      * Search sits at the top in the header, not in the sidebar: hidden by default.
      * EPG (round 14, user's wish): also hidden – the TV guide is reachable via Live TV.
