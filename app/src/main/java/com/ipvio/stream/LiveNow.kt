@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -104,8 +106,13 @@ fun LiveNowPanel(ch: Item?, modifier: Modifier = Modifier, compact: Boolean = fa
         val loaded by produceState(Epg.peek(c), c.id) { if (value == null) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Epg.now(c) } }
         val epg = loaded ?: emptyList()
         val nowE = Epg.current(epg)
-        val next = if (nowE != null) epg.filter { it.start >= nowE.end }.take(2) else epg.take(2)
+        // The next shows: four instead of two (user's wish, 29/11/2026) — there is plenty of room
+        val next = if (nowE != null) epg.filter { it.start >= nowE.end }.take(4) else epg.take(4)
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(dpx(if (compact) 8 else 18))) {
+            // Live preview of the channel (user's wish, 29/11/2026): a small picture of what is on right
+            // now, before opening the channel. Sound is on (the user said muting is not needed); the
+            // small player keeps the load low (SD, short buffer) and releases when leaving.
+            if (!compact) SecondStream(c, split = false, audioOn = true, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f), small = true)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(dpx(14))) {
                 LiveBadge()
                 Text(raw = true, text = c.title + (nowE?.let { "  ·  " + hhmm(it.start) + " – " + hhmm(it.end) } ?: ""),
@@ -130,16 +137,24 @@ fun LiveNowPanel(ch: Item?, modifier: Modifier = Modifier, compact: Boolean = fa
                     Text(raw = true, text = hhmm(nowE.end), color = Muted, fontSize = spx(17))
                 }
             }
-            if (!compact && next.isNotEmpty()) Row(Modifier.padding(top = dpx(12)), horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
-                next.forEachIndexed { i, e ->
-                    Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(dpx(18))).background(Color(0x12FFFFFF))
-                            .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(dpx(18))).padding(dpx(18)),
-                        verticalArrangement = Arrangement.spacedBy(dpx(6))
-                    ) {
-                        Text((if (i == 0) Lang.tr("Danach") + " · " else "") + hhmm(e.start), raw = true,
-                            color = if (i == 0) Accent2 else Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
-                        Text(raw = true, text = e.title, color = Tok.TextHi, fontSize = spx(21), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // Next shows in a 2×2 grid (four programs, user's wish 29/11/2026): two per row so each stays readable
+            if (!compact && next.isNotEmpty()) Column(Modifier.padding(top = dpx(12)), verticalArrangement = Arrangement.spacedBy(dpx(16))) {
+                next.chunked(2).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(dpx(16))) {
+                        row.forEach { e ->
+                            val i = next.indexOf(e)
+                            Column(
+                                Modifier.weight(1f).clip(RoundedCornerShape(dpx(18))).background(Color(0x12FFFFFF))
+                                    .border(1.dp, Color(0x1AFFFFFF), RoundedCornerShape(dpx(18))).padding(dpx(18)),
+                                verticalArrangement = Arrangement.spacedBy(dpx(6))
+                            ) {
+                                Text((if (i == 0) Lang.tr("Danach") + " · " else "") + hhmm(e.start), raw = true,
+                                    color = if (i == 0) Accent2 else Muted, fontSize = spx(15), fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1)
+                                Text(raw = true, text = e.title, color = Tok.TextHi, fontSize = spx(21), fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                        // Odd count: fill the row so the last box keeps its width
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             }

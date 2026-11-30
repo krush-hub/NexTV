@@ -166,6 +166,17 @@ private fun sameItems(a: List<Item>, b: List<Item>?): Boolean {
     return true
 }
 
+/** Alternate two lists element by element (movie, series, movie, series…): the home banner mixes both. */
+private fun interleave(a: List<Item>, b: List<Item>): List<Item> {
+    val out = ArrayList<Item>(a.size + b.size)
+    val n = maxOf(a.size, b.size)
+    for (i in 0 until n) {
+        if (i < a.size) out.add(a[i])
+        if (i < b.size) out.add(b[i])
+    }
+    return out
+}
+
 /** Filtered lists per area, so the same list object comes back and [HomeCache] can recognize it (no full recompute on every tab switch). */
 private object AreaCache {
     private val m = HashMap<String, Pair<List<Item>, List<Item>>>()
@@ -317,10 +328,12 @@ fun HomeScreen(
     val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab) {
         // Banner slides = the most recently added titles first (user's wish, 29/11/2026): the newest
         // content is the highlight when opening, so it always looks fresh; trending fills up the rest.
+        // Home mixes movies and series, alternating (user's wish, 29/11/2026): otherwise the home
+        // banner would show the same as the Movies tab.
         when (tab) {
             1 -> (rowMovies.takeLast(30).reversed() + trendItems.filter { it.kind == Kind.MOVIE }.take(8))
             2 -> (rowSeries.takeLast(30).reversed() + trendItems.filter { it.kind == Kind.SERIES }.take(8))
-            else -> (rowMovies.takeLast(25).reversed() + rowSeries.takeLast(15).reversed() + trendItems.take(8))
+            else -> (interleave(rowMovies.takeLast(25).reversed(), rowSeries.takeLast(15).reversed()) + trendItems.take(8))
         }.distinctBy { it.id }
     }
     // Movies/series: tabs at the top next to the search (instead of the big buttons under the picture)
