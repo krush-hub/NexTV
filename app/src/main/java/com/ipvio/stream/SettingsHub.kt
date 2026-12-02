@@ -1314,15 +1314,6 @@ private fun PlaylistPage(ctx: Context, onAdd: () -> Unit, reload: () -> Unit) {
         ConfirmPill("Playlist komplett neu laden") { scope.launch { PlaylistStore.reloadFromScratch(ctx) } }
         Hint("Discards everything stored for the active playlist and downloads it again from the provider. Helps when categories or channels are missing. Name, backup servers and language selection are kept.")
     }
-    // Sair da conta: remove o login e volta para a tela de login (o app reinicia)
-    if (PlaylistStore.lists.isNotEmpty()) {
-        SectionTitle("Conta")
-        ConfirmPill("Sair da conta") {
-            PlaylistStore.clear(ctx)
-            Profiles.restart(ctx)
-        }
-        Hint("Remove o login salvo e volta para a tela de login. Favoritos, histórico e configurações ficam guardados no aparelho.")
-    }
     SectionTitle("Automatisch aktualisieren")
     Hint("Gilt für alle Playlists ohne eigenen Plan. Einen eigenen Plan stellst du bei „Bearbeiten“ einer Playlist ein.")
     val modes = listOf("Bei jedem Start", "Alle paar Stunden", "Täglich", "Wöchentlich", "Nur von Hand")
@@ -1430,6 +1421,14 @@ private fun AboutPage(ctx: Context) {
         "Vencimento: " + if (exp > 0) formatExpiry(exp) else "–",
         color = Muted, fontSize = 16.sp
     )
+    // Sair da conta: remove o login e volta para a tela de login (o app reinicia)
+    if (PlaylistStore.lists.isNotEmpty()) {
+        ConfirmPill("Sair da conta") {
+            PlaylistStore.clear(ctx)
+            Profiles.restart(ctx)
+        }
+        Text("Remove o login salvo e volta para a tela de login. Favoritos, histórico e configurações ficam guardados no aparelho.", color = Muted, fontSize = 13.sp)
+    }
     UpdateSection(ctx)
 }
 
