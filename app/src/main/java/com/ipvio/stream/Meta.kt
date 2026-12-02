@@ -173,6 +173,22 @@ object MetaRepo {
 
     fun enabled() = !DemoMode.active && Config.TMDB_KEY.isNotBlank()
 
+    /** Filme em destaque (lançamento) p/ o fundo da tela de login: um dos em alta na semana no TMDB. */
+    suspend fun trendingBackdrop(): Pair<String, String>? {
+        if (Config.TMDB_KEY.isBlank()) return null
+        val body = get("https://api.themoviedb.org/3/trending/movie/week?api_key=${Config.TMDB_KEY}&language=pt-BR") ?: return null
+        return try {
+            val arr = JSONObject(body).optJSONArray("results") ?: return null
+            val list = (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val bk = o.optString("backdrop_path", "")
+                val title = o.optString("title", "")
+                if (bk.isNotBlank()) Pair("https://image.tmdb.org/t/p/w1280$bk", title) else null
+            }
+            if (list.isEmpty()) null else list.random()
+        } catch (e: Exception) { null }
+    }
+
     /** Info exists for this title: via TMDB (key entered) or directly from the Xtream provider. */
     fun usable(i: Item): Boolean = enabled() || ProviderLogic.supports(i)
 

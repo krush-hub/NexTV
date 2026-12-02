@@ -363,6 +363,21 @@ object PlaylistStore {
         }
         val old = p.getString("url", null)
         if (lists.isEmpty() && old != null) lists.add(PL(hostOf(old), old))
+        // Arquivo de segurança: se as preferências perderam o login (chave + texto simples),
+        // restaura da cópia em arquivo no armazenamento privado do app.
+        if (lists.isEmpty()) {
+            val fb = backupFile(c)
+            if (fb.exists()) {
+                try {
+                    val a = JSONArray(fb.readText())
+                    for (i in 0 until a.length()) {
+                        val o = a.getJSONObject(i)
+                        lists.add(PL(o.getString("name"), o.getString("url")))
+                    }
+                    if (lists.isNotEmpty()) persist(c)
+                } catch (e: Exception) {}
+            }
+        }
         active = p.getInt("active", 0).coerceIn(0, maxOf(lists.size - 1, 0))
         multi = MultiLogic.decodeKeys(p.getString("multi", null))
         initHealth(c)
@@ -383,6 +398,8 @@ object PlaylistStore {
         }
     }
 
+    private fun backupFile(c: Context) = java.io.File(c.filesDir, "playlist_backup.json")
+
     private fun persist(c: Context) {
         val a = JSONArray()
         for (l in lists) a.put(JSONObject().put("name", l.name).put("url", l.url))
@@ -397,6 +414,11 @@ object PlaylistStore {
         if (token != null) e.putString("lists_enc", token).putString("lists", a.toString())
         else e.putString("lists", a.toString()).remove("lists_enc")
         e.apply()
+        // Arquivo de segurança (independente das preferências e da chave): se o login for perdido,
+        // a abertura restaura daqui. Nunca sobrescreve um bom arquivo com uma lista vazia.
+        if (lists.isNotEmpty()) {
+            runCatching { backupFile(c).writeText(a.toString()) }
+        }
     }
 
     // ------------------------------------------------------------------ remembered load job
@@ -1812,6 +1834,7 @@ object PlaylistStore {
         extras.clear(); multi = emptySet(); primaryItems = emptyList(); primaryUrl = null
         merged = MultiLogic.Merged(emptyList(), emptySet(), emptyMap()); sourceNames = emptyList()
         lists.clear(); persist(c); setItems(emptyList()); langCounts = emptyMap(); langBytes = emptyMap()
+        runCatching { backupFile(c).delete() }
     }
 }
 

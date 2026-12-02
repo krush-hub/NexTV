@@ -37,6 +37,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -61,6 +63,9 @@ fun AddPlaylistScreen(onDone: () -> Unit) {
     var user by remember { mutableStateOf(pendX?.second ?: "") }
     var pass by remember { mutableStateOf(pendX?.third ?: "") }
     var showPass by remember { mutableStateOf(false) }
+    // Capa de filme em destaque (lançamento do TMDB) como fundo da tela de login
+    var backdrop by remember { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(Unit) { backdrop = MetaRepo.trendingBackdrop() }
     // Backup servers (optional): after an interrupted entry, restore the ones already saved
     val backups = remember { backupList(pend?.url?.let { PlaylistStore.backups(ctx, it) } ?: emptyList()) }
     // Send from the phone: local mini server as long as this screen is open
@@ -153,9 +158,14 @@ fun AddPlaylistScreen(onDone: () -> Unit) {
         androidx.compose.ui.platform.LocalDensity provides dense,
         androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides InstantSpec
     ) {
+    Box(Modifier.fillMaxSize()) {
+        if (backdrop != null) {
+            AsyncImage(backdrop!!.first, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.45f)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB305060B), Color(0xFF05060B)))))
+        }
     Row(
         Modifier.fillMaxSize()
-            .background(Brush.radialGradient(listOf(lerp(Bg, Accent1, 0.14f), Bg), radius = 1400f))
+            .background(if (backdrop != null) Brush.verticalGradient(listOf(Color.Transparent, Color(0x6605060B))) else Brush.radialGradient(listOf(lerp(Bg, Accent1, 0.14f), Bg), radius = 1400f))
             .padding(horizontal = if (compact) 10.dp else 28.dp, vertical = if (compact) 6.dp else 12.dp),
         horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 28.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -281,6 +291,11 @@ fun AddPlaylistScreen(onDone: () -> Unit) {
         }
         // Right: instructions for input on the phone (TV only: on a phone this card makes no sense)
         if (!compact && !NexTv.locked && isTvDevice(ctx)) PhoneCard(Modifier.weight(1f), if (serving && ip != null) "http://" + ip + ":" + receiver.port else null, receiver.code)
+    }
+    // Filme em destaque (nome) no rodapé, sobre a capa de fundo
+    if (backdrop != null && backdrop!!.second.isNotBlank()) {
+        Text("Em destaque: " + backdrop!!.second, color = Color(0xBFFFFFFF), fontSize = 13.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp))
+    }
     }
     }
 }
