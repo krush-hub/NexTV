@@ -219,9 +219,11 @@ private fun AppContent() {
         // W-010b: live sync of favorites and history (silent; only when Google Drive is connected)
         LiveSync.start(ctx); 0
     }
-    // Interrupted in the middle of adding last time (crash, power loss): the add screen automatically continues loading
-    val resumeAdd = remember { PlaylistStore.pending(ctx)?.autoResume == true }
-    var adding by remember { mutableStateOf(PlaylistStore.savedUrl(ctx) == null || resumeAdd) }
+    // Interrupted in the middle of adding last time (crash, power loss): the add screen continues
+    // loading by itself — but only when there is no saved login yet. With a saved login, go straight
+    // to Home instead of showing the login screen again; Back on that screen already did the same,
+    // which confused users into thinking they had been logged out.
+    var adding by remember { mutableStateOf(PlaylistStore.savedUrl(ctx) == null) }
     // Top detail page (Item or PersonRef) plus back stack, so Back retraces Movie → Person → Movie
     var top by remember { mutableStateOf<Any?>(null) }
     val trail = remember { mutableStateListOf<Any>() }
@@ -254,7 +256,7 @@ private fun AppContent() {
 
     LaunchedEffect(Unit) {
         withContext(Dispatchers.IO) { General.cleanupLegacy(ctx) }
-        if (resumeAdd) return@LaunchedEffect
+        if (adding) return@LaunchedEffect
         PlaylistStore.savedUrl(ctx)?.let { u ->
             // T-048b: the plan of this playlist (its own, otherwise the general one)
             // Startup refresh, once a day (user's wish, 29/11/2026): refresh on the first open of the
