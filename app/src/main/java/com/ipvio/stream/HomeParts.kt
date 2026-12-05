@@ -448,6 +448,11 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
             }
         }
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
+        // Audio version (LEG = subtitled, DUB = dubbed): badge on the movie cover, "LEG/DUB" when both exist
+        if (item.kind == Kind.MOVIE) {
+            val audioLabel = item.audioAll.ifEmpty { item.audio }
+            if (audioLabel.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(dpx(8))) { Badge(audioLabel, DS.Scrim, Color.White) }
+        }
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
     }
@@ -696,6 +701,11 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
                 .graphicsLayer { alpha = ta; translationY = (1f - ta) * 14.dp.toPx() })
         }
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
+        // Audio version (LEG = subtitled, DUB = dubbed): badge on the movie cover, "LEG/DUB" when both exist
+        if (item.kind == Kind.MOVIE) {
+            val audioLabel = item.audioAll.ifEmpty { item.audio }
+            if (audioLabel.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(dpx(8))) { Badge(audioLabel, DS.Scrim, Color.White) }
+        }
         // New episode for a favorite series (disappears as soon as the series is opened)
         if (item.kind == Kind.SERIES && NewEpisodes.list.any { it.id == item.id }) Box(Modifier.align(Alignment.TopStart).padding(dpx(8))) { Badge("Neue Folge", DS.Scrim, Accent2, AIcon.Sparkle) }
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
