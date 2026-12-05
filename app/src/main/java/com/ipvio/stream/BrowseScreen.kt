@@ -277,8 +277,6 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                     Text("Zurück = Filter", color = Muted, fontSize = 13.sp)
                     FocusCounter(state, list.size)
                 }
-                // Space for the genre display at the top right so it covers nothing
-                if (Classifier.running) Spacer(Modifier.width(MetaBadgeWidth - 10.dp))
             }
             Spacer(Modifier.height(10.dp))
             Box(Modifier.onFocusChanged { inFilters = it.hasFocus }) {
@@ -289,7 +287,8 @@ var restoreIdx by remember { mutableIntStateOf(state.focused) }
                 ) {
                     item {
                         // Search inside this category (user's wish, 29/11/2026): find a title without scrolling
-                        Field(state.query, { state.query = it.take(60) }, Lang.tr("In dieser Kategorie suchen…"),
+                        // Placeholder hardcoded in Portuguese (user's wish, 05/12/2026): the translated text was not showing "Buscar"
+                        Field(state.query, { state.query = it.take(60) }, "Buscar nesta categoria…",
                             Modifier.width(dpx(300)).height(dpx(44)), height = 44.dp)
                     }
                     item {
