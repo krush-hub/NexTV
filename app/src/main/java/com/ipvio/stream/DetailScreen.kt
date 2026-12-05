@@ -550,9 +550,9 @@ private fun DetailScreenFull(
                             }
                         }
                         if (item.kind == Kind.MOVIE && movieAlts.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            // Choose the source explicitly (takes precedence over quality) or automatically to suit the device
+                            // Choose the language explicitly (takes precedence over quality) or automatically to suit the device
                             val so = listOf("Automatisch") + movieVars.map { it.label }
-                            DropdownPill("Quelle", prefLabel ?: "Automatisch", so, so.indexOf(prefLabel).coerceAtLeast(0), active = prefLabel != null) {
+                            DropdownPill("Sprache", prefLabel ?: "Automatisch", so, so.indexOf(prefLabel).coerceAtLeast(0), active = prefLabel != null) {
                                 prefLabel = if (it == 0) null else so[it]; save()
                             }
                             if (movieQs.size > 1 && prefLabel == null) {
@@ -561,7 +561,7 @@ private fun DetailScreenFull(
                                     prefQ = if (it == 0) null else qo[it]; save()
                                 }
                             }
-                            Text("${movieAlts.size} Quellen · bei Störung wird automatisch gewechselt", color = Muted, fontSize = 13.sp)
+                            Text("${movieAlts.size} Sprachen · bei Störung wird automatisch gewechselt", color = Muted, fontSize = 13.sp)
                         }
                         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) IconLabel(
                             AIcon.Warning,
