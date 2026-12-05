@@ -241,9 +241,10 @@ object Sources {
 
     fun asVariants(list: List<Item>): List<Variant> {
         // Make labels unique (same quality in the same folder: "HD · Movies (2)") so they can be selected
+        // Audio version first (LEG = subtitled, DUB = dubbed) so the language is clear in the selector
         val seen = HashMap<String, Int>()
         return list.map {
-            val base = listOfNotNull(it.quality, it.group.take(18)).joinToString(" · ").ifBlank { "Quelle" }
+            val base = listOfNotNull(it.audio.takeIf { a -> a.isNotEmpty() }, it.quality, it.group.take(18)).joinToString(" · ").ifBlank { "Quelle" }
             val n = (seen[base] ?: 0) + 1
             seen[base] = n
             Variant(it.url, if (n == 1) base else "$base ($n)", it.quality, it.lang)
