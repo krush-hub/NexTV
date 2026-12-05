@@ -558,8 +558,6 @@ private fun AppContent() {
             SettingsNav.openPage = SettingsNav.VIEW
             goTab(MenuLogic.SETTINGS)
         }
-        // Genre detection in the background: unobtrusive at the top right, never in the player
-        if (p == null && !adding) MetaBadge(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 22.dp))
         remindNow?.let { r ->
             ReminderCard(r, Modifier.align(Alignment.TopCenter).padding(top = 24.dp), onClose = { remindNow = null }) {
                 remindNow = null
