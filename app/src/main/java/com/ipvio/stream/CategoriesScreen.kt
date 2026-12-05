@@ -165,7 +165,6 @@ fun CategoriesScreen(
             Spacer(Modifier.height(12.dp))
             if (mode == 0 && req.ipvio.isEmpty()) AutoGenresOff()
             else {
-                if (mode == 0 && Classifier.running) Text("Genres werden gerade im Hintergrund erkannt. Die Kategorien erscheinen nach und nach.", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
                 // Auto genres: titles sorted by rating (best first); provider categories keep their sorting
                 val catSort = if (mode == 0) 2 else req.sort
                 // Categories always show as blocks (tiles) — the standard display (user's wish, 29/11/2026)
