@@ -135,6 +135,10 @@ data class Item(
     val tvgId: String? = null,
     /** Language according to the provider's tag (abbreviation from [LangTagLogic], "?" = no tag). */
     val lang: String = LangTagLogic.UNKNOWN,
+    /** Audio version from the provider's title tag: "LEG" (subtitled) or "DUB" (dubbed), "" = unknown. */
+    val audio: String = "",
+    /** All audio versions of this movie ("LEG", "DUB" or "LEG/DUB"), "" = same as [audio]. Set while parsing. */
+    val audioAll: String = "",
     /** Source with several playlists shown at once: 0 = main playlist, 1 … = further ones (see [MultiLogic]). */
     val src: Int = 0,
     /** #22: date the provider added the title (Unix seconds, 0 = unknown, e.g. older caches or M3U). */
@@ -194,6 +198,8 @@ object M3uParser {
     private val LANG = Regex("""^\s*([A-Za-z]{2,3})\s*[|:]""")
     private val BRACKETS = Regex("""[\(\[][^\)\]]*[\)\]]""")
     private val TAGS = Regex("""\b(4K|UHD|FHD|HD|HEVC|H265|1080p|720p|MULTI|GERMAN|DUAL)\b""", RegexOption.IGNORE_CASE)
+    /** Audio version in the provider's title, e.g. "(LEG)", "[DUB]", "LEGENDADO", "DUBLADO". */
+    private val AUDIO_TAG = Regex("""[\(\[]\s*(LEGENDADO|LEG|DUBLADO|DUB)\s*[\)\]]""", RegexOption.IGNORE_CASE)
     private val SPACES = Regex("""\s{2,}""")
     private val VOD_GROUP = Regex("""film|movie|vod|kino|cinema""", RegexOption.IGNORE_CASE)
     /**
@@ -271,6 +277,16 @@ object M3uParser {
 
     fun epgUrls(text: String): List<String> =
         epgFromHeader(text.lineSequence().firstOrNull { it.startsWith("#EXTM3U") })
+
+    /** "LEG" (subtitled) or "DUB" (dubbed) from the provider's title tag, "" = unknown. */
+    fun audioTag(raw: String): String {
+        val m = AUDIO_TAG.find(raw) ?: return ""
+        return when (m.groupValues[1].uppercase()) {
+            "LEG", "LEGENDADO" -> "LEG"
+            "DUB", "DUBLADO" -> "DUB"
+            else -> ""
+        }
+    }
 
     private fun clean(raw: String): String {
         var t = LangTagLogic.stripDashTag(raw.replace(PREFIX, ""))
@@ -476,6 +492,7 @@ object M3uParser {
                     val year = YEAR.find(e.name)?.groupValues?.get(1)?.toIntOrNull()
                     out.add(Item(e.url.hashCode().toString(), Kind.MOVIE, TitleText.title(clean(e.name)), year, e.url,
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q, lang = kd.lang,
+                        audio = audioTag(e.name),
                         added = attr(e.info, "added")?.toLongOrNull() ?: 0L))
                 }
                 Kind.LIVE -> {
@@ -509,6 +526,24 @@ object M3uParser {
                 i = j
             }
             out.add(Item("s_$key", Kind.SERIES, acc.title, null, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang))
+        }
+        // Audio versions (LEG/DUB) per movie: the card badge shows "LEG/DUB" when both versions exist
+        val audioByKey = HashMap<String, MutableSet<String>>()
+        for (item in out) {
+            if (item.kind == Kind.MOVIE && item.audio.isNotEmpty()) {
+                audioByKey.getOrPut(item.mk + "|" + item.lang) { HashSet() }.add(item.audio)
+            }
+        }
+        if (audioByKey.isNotEmpty()) {
+            for (i in out.indices) {
+                val item = out[i]
+                if (item.kind == Kind.MOVIE) {
+                    val tags = audioByKey[item.mk + "|" + item.lang]
+                    if (tags != null && tags.size > 1) {
+                        out[i] = item.copy(audioAll = tags.sorted().joinToString("/"))
+                    }
+                }
+            }
         }
         out.trimToSize()
         return ParsedPlaylist(out, epgFromHeader(header), st.counts(), st.bytes, catchup)
