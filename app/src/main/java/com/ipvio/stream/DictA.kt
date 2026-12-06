@@ -37,6 +37,7 @@ Serien¦Series¦Diziler¦Serije¦Serije¦Serije¦Series¦Séries¦Serie
 Titel enthält¦Title contains¦Başlık içeriyor¦Naslov sadrži¦Naslov sadrži¦Naslov sadrži¦El título contiene¦Le titre contient¦Il titolo contiene
 z. B. CNN, 4K, Bundesliga¦e.g. CNN, 4K, Bundesliga¦ör. CNN, 4K, Bundesliga¦npr. CNN, 4K, Bundesliga¦npr. CNN, 4K, Bundesliga¦npr. CNN, 4K, Bundesliga¦p. ej. CNN, 4K, Bundesliga¦p. ex. CNN, 4K, Bundesliga¦es. CNN, 4K, Bundesliga
 Sprache¦Language¦Dil¦Jezik¦Jezik¦Jezik¦Idioma¦Langue¦Lingua
+{#0} Sprachen¦{#0} languages¦{#0} diller¦{#0} jezici¦{#0} jezici¦{#0} jezici¦{#0} idiomas¦{#0} langues¦{#0} lingue
 z. B. de, en, tr¦e.g. de, en, tr¦ör. de, en, tr¦npr. de, en, tr¦npr. de, en, tr¦npr. de, en, tr¦p. ej. de, en, tr¦p. ex. de, en, tr¦es. de, en, tr
 Qualität¦Quality¦Kalite¦Kvaliteta¦Kvaliteta¦Kvaliteta¦Calidad¦Qualité¦Qualità
 HD¦HD¦HD¦HD¦HD¦HD¦HD¦HD¦HD
