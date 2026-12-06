@@ -36,6 +36,7 @@ Serien¦Séries
 Titel enthält¦O título contém
 z. B. CNN, 4K, Bundesliga¦ex.: CNN, 4K, Bundesliga
 Sprache¦Idioma
+{#0} Sprachen¦{#0} idiomas
 z. B. de, en, tr¦ex.: de, en, tr
 Qualität¦Qualidade
 HD¦HD
