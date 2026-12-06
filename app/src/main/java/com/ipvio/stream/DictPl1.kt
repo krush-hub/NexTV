@@ -92,6 +92,7 @@ Automatisch (beste)¦Automatycznie (najlepsza)
 Qualität¦Jakość
 Automatisch¦Automatycznie
 Sprache¦Język
+{#0} Sprachen¦{#0} języki
 Quelle¦Źródło
 gilt für alle Folgen¦dotyczy wszystkich odcinków
 Staffeln¦Sezony
