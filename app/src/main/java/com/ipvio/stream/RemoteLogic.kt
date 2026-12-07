@@ -132,7 +132,7 @@ main{padding:6px 14px}
 <script>
 var L={code:'${js(t("Code vom Fernseher:", "Code from the TV:"))}',none:'${js(t("Nichts gefunden.", "Nothing found."))}',hint:'${js(t("Tippe einen Titel ein.", "Type a title."))}',
 cats:'${js(t("Kategorien", "Categories"))}',favs:'${js(t("Meine Favoriten", "My favorites"))}',manage:'${js(t("Kategorien ein-/ausblenden", "Show / hide categories"))}',manageHint:'${js(t("Tippen blendet eine Kategorie am Fernseher ein oder aus.", "Tap to show or hide a category on the TV."))}',hidden:'${js(t("ausgeblendet", "hidden"))}',shown:'${js(t("sichtbar", "visible"))}',mylists:'${js(t("Meine Senderlisten", "My channel lists"))}',imp:'${js(t("Liste importieren (Letterboxd, MyAnimeList, Trakt)", "Import list (Letterboxd, MyAnimeList, Trakt)"))}',impDone:'${js(t("Liste wurde an den Fernseher gesendet", "List sent to the TV"))}',back:'${js(t("Zurück", "Back"))}',season:'${js(t("Staffel", "Season"))}',ep:'${js(t("Folge", "Episode"))}',
-ok:'${js(t("Läuft auf dem Fernseher.", "Playing on the TV."))}',err:'${js(t("Fehler. Ist der Fernseher noch an?", "Error. Is the TV still on?"))}',
+ok:'${js(t("Läuft auf dem Fernseher.", "Playing on the TV."))}',det:'${js(t("Details auf dem Fernseher.", "Details on the TV."))}',err:'${js(t("Fehler. Ist der Fernseher noch an?", "Error. Is the TV still on?"))}',
 load:'${js(t("Lädt …", "Loading …"))}',
 set:'${js(t("Einstellungen", "Settings"))}',pls:'${js(t("Playlists", "Playlists"))}',main:'${js(t("Hauptliste", "Main list"))}',mkMain:'${js(t("Zur Hauptliste machen", "Make main list"))}',
 ren:'${js(t("Umbenennen", "Rename"))}',del:'${js(t("Löschen", "Delete"))}',delQ:'${js(t("Diese Playlist wirklich löschen?", "Really delete this playlist?"))}',newName:'${js(t("Neuer Name:", "New name:"))}',
@@ -162,6 +162,7 @@ function msg(s){list.innerHTML='';list.appendChild(el('div','msg',s))}
 function row(title,sub,badge,fn){var b=el('button','row'),m=el('div','m');m.appendChild(el('b',null,title));if(sub)m.appendChild(el('small',null,sub));b.appendChild(m);
  if(badge)b.appendChild(el('span','bd',badge));b.onclick=fn;return b}
 function play(id,s,n){var o={id:id};if(s!=null){o.s=s;o.e=n}api('play',o).then(function(){toast(L.ok)}).catch(function(e){if(e!==0)toast(L.err)})}
+function detail(id,s,n){var o={id:id};if(s!=null){o.s=s;o.e=n}api('detail',o).then(function(){toast(L.det)}).catch(function(e){if(e!==0)toast(L.err)})}
 function hm(s){var d=new Date(s*1000);return (d.getHours()<10?'0':'')+d.getHours()+':'+(d.getMinutes()<10?'0':'')+d.getMinutes()}
 function liveRow(it,sub0){var sub=it.np?it.np+'  '+hm(it.ns)+' - '+hm(it.ne):(sub0||'');
  var b=row(it.t,sub,it.q,function(){play(it.id)});
@@ -170,13 +171,13 @@ function liveRow(it,sub0){var sub=it.np?it.np+'  '+hm(it.ns)+' - '+hm(it.ne):(su
 function items(a){list.innerHTML='';if(!a.length){msg(L.none);return}
  a.forEach(function(it){var sub=[it.y?it.y:'',it.g].filter(Boolean).join(' · ');
   if(kind=='l')list.appendChild(liveRow(it,sub));
-  else list.appendChild(row(it.t,sub,it.q,function(){if(kind=='s')eps(it);else play(it.id)}))})}
+  else list.appendChild(row(it.t,sub,it.q,function(){if(kind=='s')eps(it);else detail(it.id)}))})}
 function eps(it){msg(L.load);api('eps',{id:it.id}).then(function(a){list.innerHTML='';
  var bar=el('div','bar'),bk=el('button','back','< '+L.back);bk.onclick=show;bar.appendChild(bk);
  var seasons=[];a.forEach(function(e){if(seasons.indexOf(e.s)<0)seasons.push(e.s)});seasons.sort(function(x,y){return x-y});
  var sel=el('select');seasons.forEach(function(s){var o=el('option',null,L.season+' '+s);o.value=s;sel.appendChild(o)});bar.appendChild(sel);list.appendChild(bar);
  list.appendChild(el('div','msg',it.t));var box=el('div');list.appendChild(box);
- function fill(){box.innerHTML='';a.filter(function(e){return e.s==sel.value}).forEach(function(e){box.appendChild(row(e.n+'. '+e.t,null,null,function(){play(it.id,e.s,e.n)}))})}
+ function fill(){box.innerHTML='';a.filter(function(e){return e.s==sel.value}).forEach(function(e){box.appendChild(row(e.n+'. '+e.t,null,null,function(){detail(it.id,e.s,e.n)}))})}
  sel.onchange=fill;fill()}).catch(function(e){if(e!==0)msg(L.err)})}
 function chList(call,o,backFn,backLabel,title){msg(L.load);api(call,o).then(function(a){list.innerHTML='';var bk=el('button','back','< '+backLabel);bk.onclick=backFn;list.appendChild(bk);
  if(title)list.appendChild(el('div','msg',title));if(!a.length){list.appendChild(el('div','msg',L.none));return}
