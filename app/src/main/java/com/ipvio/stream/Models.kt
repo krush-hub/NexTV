@@ -198,8 +198,8 @@ object M3uParser {
     private val LANG = Regex("""^\s*([A-Za-z]{2,3})\s*[|:]""")
     private val BRACKETS = Regex("""[\(\[][^\)\]]*[\)\]]""")
     private val TAGS = Regex("""\b(4K|UHD|FHD|HD|HEVC|H265|1080p|720p|MULTI|GERMAN|DUAL)\b""", RegexOption.IGNORE_CASE)
-    /** Audio version: "(LEG)", "[DUB]" in the title, or "FILMES | LEGENDADO" in the group name. Word boundaries so "Legend"/"Dublin" don't match. */
-    private val AUDIO_TAG = Regex("""\b(LEGENDADO|LEG|DUBLADO|DUB)\b""", RegexOption.IGNORE_CASE)
+    /** Audio version: "(LEG)", "[DUB]" in the title, or "FILMES | LEGENDADO(S)" in the group name. Word boundaries so "Legend"/"Dublin" don't match. The provider uses the plural ("LEGENDADOS"/"DUBLADOS") in group names, so the trailing S is optional. */
+    private val AUDIO_TAG = Regex("""\b(LEGENDADOS?|LEG|DUBLADOS?|DUB)\b""", RegexOption.IGNORE_CASE)
     private val SPACES = Regex("""\s{2,}""")
     private val VOD_GROUP = Regex("""film|movie|vod|kino|cinema""", RegexOption.IGNORE_CASE)
     /**
@@ -282,8 +282,8 @@ object M3uParser {
     fun audioTag(raw: String): String {
         val m = AUDIO_TAG.find(raw) ?: return ""
         return when (m.groupValues[1].uppercase()) {
-            "LEG", "LEGENDADO" -> "LEG"
-            "DUB", "DUBLADO" -> "DUB"
+            "LEG", "LEGENDADO", "LEGENDADOS" -> "LEG"
+            "DUB", "DUBLADO", "DUBLADOS" -> "DUB"
             else -> ""
         }
     }
