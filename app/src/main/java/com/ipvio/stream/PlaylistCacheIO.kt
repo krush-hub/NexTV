@@ -204,7 +204,9 @@ object PlaylistCacheIO {
         }
         val added = if (version >= 6) readLong() else 0L
         // Version 7 stores the audio version; older caches do not — derive it from the group (e.g. "FILMES | LEGENDADO")
-        val audio = if (version >= 7) str() ?: "" else M3uParser.audioTag(rawTitle).ifEmpty { M3uParser.audioTag(group) }
+        val audioRaw = if (version >= 7) str() ?: "" else M3uParser.audioTag(rawTitle).ifEmpty { M3uParser.audioTag(group) }
+        // Movies/series without a LEG/DUB tag are the dubbed (Portuguese) version — the provider's default
+        val audio = audioRaw.ifEmpty { if (kind == Kind.MOVIE || kind == Kind.SERIES) "DUB" else "" }
         val audioAll = if (version >= 7) str() ?: "" else ""
         if (lang == null) {
             lang = pool.of(LangTagLogic.of(group, rawTitle, kind == Kind.LIVE))
