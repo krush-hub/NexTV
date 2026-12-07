@@ -147,8 +147,14 @@ data class Item(
     // Key for the metadata cache: computed once per title instead of anew on every sort comparison.
     // Own field instead of "by lazy": saves two helper objects per title with 100,000+ titles.
     private var mkCache: String? = null
-    val mk: String get() = mkCache ?: (kind.name + "|" + title.lowercase() + "|" + (year ?: 0)).also { mkCache = it }
+    // Key for grouping the same movie/series: punctuation removed, so "Coyote vs. ACME" and
+    // "Coyote vs Acme" are the same title (dedup in the rows, one badge per movie).
+    val mk: String get() = mkCache ?: (kind.name + "|" + normKey(title) + "|" + (year ?: 0)).also { mkCache = it }
 }
+
+/** Title key for grouping: lowercase, only letters/digits kept, so punctuation and case don't split the same movie. */
+private val NON_KEY_CHARS = Regex("[^\\p{L}\\p{N}]+")
+private fun normKey(title: String): String = title.lowercase().replace(NON_KEY_CHARS, " ").trim()
 
 /**
  * Result of parsing: entries (without hidden languages) plus the EPG addresses named in the head of the list.
@@ -492,8 +498,9 @@ object M3uParser {
                     val year = YEAR.find(e.name)?.groupValues?.get(1)?.toIntOrNull()
                     out.add(Item(e.url.hashCode().toString(), Kind.MOVIE, TitleText.title(clean(e.name)), year, e.url,
                         attr(e.info, "tvg-logo")?.ifBlank { null }, group, quality = q, lang = kd.lang,
-                        // LEG/DUB can be in the title "(LEG)" or only in the group ("FILMES | LEGENDADO")
-                        audio = audioTag(e.name).ifEmpty { audioTag(group) },
+                        // LEG/DUB can be in the title "(LEG)" or only in the group ("FILMES | LEGENDADO").
+                        // No tag means the dubbed (Portuguese) version — the provider's default.
+                        audio = audioTag(e.name).ifEmpty { audioTag(group) }.ifEmpty { "DUB" },
                         added = attr(e.info, "added")?.toLongOrNull() ?: 0L))
                 }
                 Kind.LIVE -> {
@@ -526,7 +533,7 @@ object M3uParser {
                 }
                 i = j
             }
-            out.add(Item("s_$key", Kind.SERIES, acc.title, null, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang, audio = audioTag(acc.group)))
+            out.add(Item("s_$key", Kind.SERIES, acc.title, null, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang, audio = audioTag(acc.group).ifEmpty { "DUB" }))
         }
         // Audio versions (LEG/DUB) per movie/series: the card badge shows "LEG/DUB" when both versions exist
         val audioByKey = HashMap<String, MutableSet<String>>()
