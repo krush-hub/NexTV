@@ -178,7 +178,7 @@ fun SearchScreen(
         Row(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { rowY = it.positionInWindow().y }) {
             // Left: input, quick filters, suggestions and last searches above the keyboard, the keyboard at the bottom
             Column(
-                Modifier.width(430.dp).fillMaxHeight().padding(start = DS.PageX, top = 8.dp, bottom = 12.dp),
+                Modifier.width(560.dp).fillMaxHeight().padding(start = DS.PageX, top = 8.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Spacer(Modifier.weight(1f))
@@ -461,15 +461,15 @@ internal fun SearchKeyboard(
     var symbols by remember { mutableStateOf(false) }
     var special by remember { mutableStateOf(false) }
     val rows = if (symbols) KB_SYMBOLS else if (special) KB_SPECIAL else KB_LETTERS
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Number row (always visible)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             KB_DIGITS.forEachIndexed { c, k ->
                 KbKey(k.toString(), Modifier.weight(1f).then(if (c == 0) Modifier.focusRequester(firstKey) else Modifier), onFocusChange, if (c == KB_DIGITS.lastIndex) onRight else null) { onKey(k.toString()) }
             }
         }
         rows.forEachIndexed { r, row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 // Row 2 is indented half a key like on a real keyboard
                 if (r == 1 && !symbols) Spacer(Modifier.weight(0.5f))
                 if (r == 2) KbKey(if (symbols) "ABC" else "#+=", Modifier.weight(1.5f), onFocusChange, null) { symbols = !symbols; special = false }
@@ -480,7 +480,7 @@ internal fun SearchKeyboard(
                 if (r == 2) KbKey("⌫", Modifier.weight(1.5f), onFocusChange, onRight) { onDelete() }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
             KbKey(Lang.tr("Leer"), Modifier.weight(if (onPhone == null) (if (onVoice != null) 3.9f else 4.5f) else if (onVoice != null) 2f else 2.6f), onFocusChange, null) { onSpace() }
             if (onPhone != null) KbKey(Lang.tr("Handy"), Modifier.weight(1.9f), onFocusChange, null, icon = AIcon.Phone) { onPhone() }
             if (onVoice != null) KbKey("", Modifier.weight(0.9f), onFocusChange, null, icon = AIcon.Mic) { onVoice() }
@@ -496,7 +496,7 @@ private fun KbKey(label: String, modifier: Modifier, onFocusChange: (Boolean) ->
     val sc by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "kbkey")
     val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier.height(42.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
+        modifier.height(56.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
             .background(if (f) DS.FocusFill else DS.Overlay2)
             .onPreviewKeyEvent { e ->
                 if (onRight != null && e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) onRight() else false
@@ -507,7 +507,7 @@ private fun KbKey(label: String, modifier: Modifier, onFocusChange: (Boolean) ->
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             if (icon != null) AppIcon(icon, if (f) DS.FocusInk else Color.White, size = 18.dp)
-            if (label.isNotEmpty()) Text(label, color = if (f) DS.FocusInk else Color.White, fontSize = if (label.length > 1) 15.sp else 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            if (label.isNotEmpty()) Text(label, color = if (f) DS.FocusInk else Color.White, fontSize = if (label.length > 1) 17.sp else 24.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
     }
 }
