@@ -165,17 +165,14 @@ fun SearchScreen(
         if (!toInput) runCatching { sideFocus.requestFocus() }
     }
 
-    // Window positions of the search row and of its input field: the results column starts at the field's top edge
-    var rowY by remember { mutableStateOf(0f) }
-    var fieldY by remember { mutableStateOf(0f) }
     Box(Modifier.fillMaxSize()) {
         // Cinema view: the scene image of the highlighted title fills the screen, the info sits big on top of it
         val preview = focusItem ?: (rm.firstOrNull() ?: rs.firstOrNull() ?: rl.firstOrNull() ?: hist.firstOrNull())
         // Darkened (dim 0.5) so white text stays readable on bright scene images
         BillboardBackdrop(preview, Modifier.fillMaxSize(), dim = 0.5f)
         Column(Modifier.fillMaxSize().sidebarPad()) {
-            SearchHeroInfo(preview, Modifier.fillMaxWidth().height(196.dp).padding(start = DS.PageX, end = DS.PageX, top = 22.dp))
-        Row(Modifier.weight(1f).fillMaxWidth().onGloballyPositioned { rowY = it.positionInWindow().y }) {
+            SearchHeroInfo(preview, Modifier.fillMaxWidth().height(110.dp).padding(start = DS.PageX, end = DS.PageX, top = 22.dp))
+        Row(Modifier.weight(1f).fillMaxWidth()) {
             // Left: input, quick filters, suggestions and last searches above the keyboard, the keyboard at the bottom
             Column(
                 Modifier.width(560.dp).fillMaxHeight().padding(start = DS.PageX, top = 8.dp, bottom = 12.dp),
@@ -229,7 +226,7 @@ fun SearchScreen(
                     // The device's own keyboard (e.g. Gboard) in a normal text field: OK or a tap opens it
                     Field(
                         SearchState.query, { SearchState.query = it.take(60) }, "Filme, Serien oder Sender suchen…",
-                        Modifier.fillMaxWidth().onGloballyPositioned { fieldY = it.positionInWindow().y },
+                        Modifier.fillMaxWidth(),
                         inner = Modifier.focusRequester(ContentFocus.req).onFocusChanged { fieldFocused = it.isFocused || it.hasFocus },
                         onDone = { SearchState.query.trim().takeIf { it.length >= 2 }?.let { AppSettings.addSearch(ctx, it) } },
                         height = 48.dp
@@ -239,7 +236,7 @@ fun SearchScreen(
                 // Deliberately not wired to fieldFocused: that flag belongs to the BackHandler and tracks the app keyboard only.
                 Field(
                     SearchState.query, { SearchState.query = it.take(60) }, "Filme, Serien oder Sender suchen…",
-                    Modifier.fillMaxWidth().onGloballyPositioned { fieldY = it.positionInWindow().y },
+                    Modifier.fillMaxWidth(),
                     onDone = { SearchState.query.trim().takeIf { it.length >= 2 }?.let { AppSettings.addSearch(ctx, it) } },
                     height = 48.dp
                 )
@@ -261,10 +258,8 @@ fun SearchScreen(
                 )
                 }
             }
-            // Right: the hits
-            // Starts at the height of the input field (the results sit level with the search bar, the Sports Hub button too)
-            val resultsTop = with(androidx.compose.ui.platform.LocalDensity.current) { (fieldY - rowY).coerceAtLeast(0f).toDp() }
-            Column(Modifier.weight(1f).fillMaxHeight().padding(top = resultsTop)) {
+            // Right: the hits — start at the top of the row so the results use the empty space above
+            Column(Modifier.weight(1f).fillMaxHeight()) {
                 CompositionLocalProvider(LocalSearchFocus provides { focusItem = it }) {
                     LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = state, contentPadding = PaddingValues(bottom = 48.dp)) {
                 if (q.length < 2) {
@@ -496,7 +491,7 @@ private fun KbKey(label: String, modifier: Modifier, onFocusChange: (Boolean) ->
     val sc by animateFloatAsState(if (f) focusScale(1.08f) else 1f, label = "kbkey")
     val shape = RoundedCornerShape(12.dp)
     Box(
-        modifier.height(56.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
+        modifier.height(48.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(shape)
             .background(if (f) DS.FocusFill else DS.Overlay2)
             .onPreviewKeyEvent { e ->
                 if (onRight != null && e.type == KeyEventType.KeyDown && e.key == Key.DirectionRight) onRight() else false
