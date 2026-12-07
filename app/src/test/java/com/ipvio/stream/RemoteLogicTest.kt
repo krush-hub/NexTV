@@ -65,9 +65,9 @@ class RemoteLogicTest {
             // Movie row: tap opens the detail screen on the TV (synopsis, play button) instead of playing right away
             assertTrue("$li", p.contains("else detail(it.id)"))
             assertFalse("$li", p.contains("else play(it.id)"))
-            // Episode row: tap opens the detail screen at that episode
+            // Episode row: tap opens the detail screen at that episode (the play button next to it starts it)
             assertTrue("$li", p.contains("detail(it.id,e.s,e.n)"))
-            assertFalse("$li", p.contains("play(it.id,e.s,e.n)"))
+            assertTrue("$li", p.contains("function(){detail(it.id,e.s,e.n)}"))
             // The detail call exists and reports back on the TV
             assertTrue("$li", p.contains("function detail(id,s,n)"))
             assertTrue("$li", p.contains("api('detail'"))
@@ -76,6 +76,23 @@ class RemoteLogicTest {
             assertTrue("$li", p.contains("function(){play(it.id)}"))
             assertTrue("$li", p.contains("play(x.id,x.s,x.e)"))
             assertTrue("$li", p.contains("play(x.id)"))
+        }
+    }
+
+    @Test fun telefon_suche_hat_play_knopf() {
+        for (li in listOf(0, 1, 9)) {
+            val p = RemoteLogic.page(li)
+            // The play button helper: a green chip that stops the row tap and starts playback
+            assertTrue("$li", p.contains("function playBtn(fn)"))
+            assertTrue("$li", p.contains("el('span','pbtn'"))
+            assertTrue("$li", p.contains(".pbtn{"))
+            // Movie row: separate play button next to the tap-for-details row
+            assertTrue("$li", p.contains("playBtn(function(){play(it.id)})"))
+            // Episode row: play button starts that exact episode on the TV
+            assertTrue("$li", p.contains("playBtn(function(){play(it.id,e.s,e.n)})"))
+            // The play call still goes through the existing "play" API (same as live / continue watching)
+            assertTrue("$li", p.contains("function play(id,s,n)"))
+            assertTrue("$li", p.contains("api('play'"))
         }
     }
 
