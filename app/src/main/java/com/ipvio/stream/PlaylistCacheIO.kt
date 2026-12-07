@@ -14,7 +14,7 @@ import java.io.OutputStream
  * Version 4 (whole list, language at the front of each entry) and 3 (without language) are still read.
  */
 object PlaylistCacheIO {
-    /** 7 adds the audio version (LEG/DUB) of each entry; older caches are rebuilt so the badge and the language picker keep working. */
+    /** 7 adds the audio version (LEG/DUB) of each entry; older caches are still read and the audio is derived from the group. */
     const val VERSION = 7
     private const val MAX_STR = 1 shl 20      // 1 MB per text: anything larger can only be a corrupt file
     private const val MAX_COUNT = 2_000_000
@@ -58,7 +58,7 @@ object PlaylistCacheIO {
 
     private fun DataInputStream.head(url: String): Head? {
         val version = readInt()
-        if (version != VERSION) return null
+        if (version !in 3..VERSION) return null
         if (str() != url.trim()) return null
         val ne = count()
         val epg = ArrayList<String>(ne)
@@ -100,6 +100,26 @@ object PlaylistCacheIO {
         for (k in 0 until n) {
             i.readItem(h.version, pool, hidden, counts)?.let { items.add(it) }
             if (check != null && k % 2000 == 1999) check()
+        }
+        // Audio versions (LEG/DUB) per movie/series: the card badge shows "LEG/DUB" when both versions exist.
+        // Old caches (before version 7) did not store audioAll — derive it from the audio of the entries read.
+        val audioByKey = HashMap<String, MutableSet<String>>()
+        for (item in items) {
+            if ((item.kind == Kind.MOVIE || item.kind == Kind.SERIES) && item.audio.isNotEmpty()) {
+                audioByKey.getOrPut(item.mk + "|" + item.lang) { HashSet() }.add(item.audio)
+            }
+        }
+        if (audioByKey.isNotEmpty()) {
+            for (idx in items.indices) {
+                val item = items[idx]
+                if ((item.kind == Kind.MOVIE || item.kind == Kind.SERIES) && item.audioAll.isEmpty()) {
+                    val tags = audioByKey[item.mk + "|" + item.lang]
+                    if (tags != null && tags.isNotEmpty()) {
+                        val ordered = listOf("LEG", "DUB").filter { it in tags }
+                        items[idx] = item.copy(audioAll = ordered.joinToString("/"))
+                    }
+                }
+            }
         }
         items.trimToSize()
         return Cached(items, h.epg, h.order, h.counts ?: counts, h.bytes, h.hidden)
@@ -183,7 +203,8 @@ object PlaylistCacheIO {
             eps.add(Episode(season, num, et, eu, if (vars.size > 1) vars else emptyList(), eq))
         }
         val added = if (version >= 6) readLong() else 0L
-        val audio = if (version >= 7) str() ?: "" else ""
+        // Version 7 stores the audio version; older caches do not — derive it from the group (e.g. "FILMES | LEGENDADO")
+        val audio = if (version >= 7) str() ?: "" else M3uParser.audioTag(rawTitle).ifEmpty { M3uParser.audioTag(group) }
         val audioAll = if (version >= 7) str() ?: "" else ""
         if (lang == null) {
             lang = pool.of(LangTagLogic.of(group, rawTitle, kind == Kind.LIVE))
