@@ -15,14 +15,17 @@ import java.util.concurrent.TimeUnit
 
 /**
  * Phone search: the TV serves a small web page ([RemoteLogic.page]); on the phone you search movies, series and channels
- * and start them on the TV. This object connects the phone's requests ([handle]) with the app:
- * search in the loaded playlist, start via [playReq] (MainActivity), control of the running player.
+ * and show them on the TV. This object connects the phone's requests ([handle]) with the app:
+ * search in the loaded playlist, show details via [detailReq] or start via [playReq] (MainActivity),
+ * control of the running player.
  */
 object RemoteHub {
     class Play(val id: String, val season: Int, val ep: Int)
 
     /** Requested by the phone, picked up by MainActivity. */
     var playReq by mutableStateOf<Play?>(null)
+    /** Requested by the phone, picked up by MainActivity: open the detail screen instead of playing. */
+    var detailReq by mutableStateOf<Play?>(null)
     /** Counts up when the phone presses "Stop" (MainActivity then closes the player). */
     var closeTick by mutableIntStateOf(0)
         private set
@@ -93,7 +96,10 @@ object RemoteHub {
         return when (name) {
             "search" -> {
                 if (all.isEmpty()) return "{\"loading\":true}"
-                val (m, s, l) = SearchCache.build(PrivateCats.visible(all)).find(q["q"].orEmpty().take(80))
+                val query = q["q"].orEmpty().take(80)
+                // Mirror the phone's query on the TV: the search screen shows the same list of results (no playback)
+                main.post { AppNav.openSearch = query }
+                val (m, s, l) = SearchCache.build(PrivateCats.visible(all)).find(query)
                 "{\"nm\":${m.size},\"ns\":${s.size},\"nl\":${l.size}," +
                     "\"m\":" + RemoteLogic.arr(m.take(LIMIT).map(::itemJson)) +
                     ",\"s\":" + RemoteLogic.arr(s.take(LIMIT).map(::itemJson)) +
@@ -167,6 +173,13 @@ object RemoteHub {
                 val id = q["id"] ?: return null
                 if (all.none { it.id == id }) return null
                 playReq = Play(id, q["s"]?.toIntOrNull() ?: 0, q["e"]?.toIntOrNull() ?: 0)
+                "{\"ok\":true}"
+            }
+            // Phone search: show the title's details on the TV (synopsis, episodes) instead of playing it
+            "detail" -> {
+                val id = q["id"] ?: return null
+                if (all.none { it.id == id }) return null
+                detailReq = Play(id, q["s"]?.toIntOrNull() ?: 0, q["e"]?.toIntOrNull() ?: 0)
                 "{\"ok\":true}"
             }
             "ctl" -> control(q["c"].orEmpty(), q["v"].orEmpty())
