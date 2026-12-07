@@ -1,8 +1,6 @@
 package com.ipvio.stream
 
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,13 +108,6 @@ fun SearchScreen(
     var inSidebar by remember { mutableStateOf(false) }
 
     SideEffect { NavState.tab = tab; ContentFocus.tab = tab }
-    var canVoice by remember { mutableStateOf(VoiceSearch.available(ctx)) }
-    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let {
-            SearchState.query = it
-            AppSettings.addSearch(ctx, it)
-        }
-    }
     var fieldFocused by remember { mutableStateOf(false) }
     var focusItem by remember { mutableStateOf<Item?>(null) }
     // When opening the search go straight to the search field (not when returning from a detail page: then to the chosen title).
@@ -248,7 +239,6 @@ fun SearchScreen(
                     onDelete = { SearchState.query = SearchState.query.dropLast(1) },
                     onClear = { SearchState.query = "" },
                     onPhone = if (isTvDevice(ctx)) ({ RemoteUi.show = true }) else null,
-                    onVoice = if (canVoice) ({ runCatching { voice.launch(VoiceSearch.intent()) }.onFailure { canVoice = false } }) else null,
                     firstKey = ContentFocus.req,
                     onFocusChange = { fieldFocused = it },
                     onRight = {
@@ -440,22 +430,19 @@ internal object SearchSport {
 private val KB_DIGITS = "1234567890"
 private val KB_LETTERS = listOf("qwertyuiop", "asdfghjkl", "zxcvbnm")
 private val KB_SYMBOLS = listOf("-/:;()&@\"", ".,?!'+=_%", "#*<>[]{}~")
-// Special letters for other languages (German, French, Spanish, Turkish, Nordic, Slavic ...)
-private val KB_SPECIAL = listOf("äöüßéèêàâç", "ñışğčćšžđå", "øæœíóúáãõ")
 
 /**
- * QWERTY on-screen keyboard: a number row on top (no extra layer needed), three key rows, then layer switch (symbols / special letters),
+ * QWERTY on-screen keyboard: a number row on top (no extra layer needed), three key rows, then layer switch (symbols),
  * backspace, wide space bar and clear.
  */
 @Composable
 internal fun SearchKeyboard(
     modifier: Modifier, onKey: (String) -> Unit, onSpace: () -> Unit, onDelete: () -> Unit, onClear: () -> Unit,
-    onPhone: (() -> Unit)?, onVoice: (() -> Unit)?,
+    onPhone: (() -> Unit)?, onVoice: (() -> Unit)? = null,
     firstKey: FocusRequester, onFocusChange: (Boolean) -> Unit, onRight: () -> Boolean
 ) {
     var symbols by remember { mutableStateOf(false) }
-    var special by remember { mutableStateOf(false) }
-    val rows = if (symbols) KB_SYMBOLS else if (special) KB_SPECIAL else KB_LETTERS
+    val rows = if (symbols) KB_SYMBOLS else KB_LETTERS
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Number row (always visible)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
@@ -467,7 +454,7 @@ internal fun SearchKeyboard(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 // Row 2 is indented half a key like on a real keyboard
                 if (r == 1 && !symbols) Spacer(Modifier.weight(0.5f))
-                if (r == 2) KbKey(if (symbols) "ABC" else "#+=", Modifier.weight(1.5f), onFocusChange, null) { symbols = !symbols; special = false }
+                if (r == 2) KbKey(if (symbols) "ABC" else "#+=", Modifier.weight(1.5f), onFocusChange, null) { symbols = !symbols }
                 row.forEachIndexed { c, k ->
                     KbKey(k.toString(), Modifier.weight(1f), onFocusChange, if (r < 2 && c == row.lastIndex) onRight else null) { onKey(k.toString()) }
                 }
@@ -476,10 +463,8 @@ internal fun SearchKeyboard(
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            KbKey(Lang.tr("Leer"), Modifier.weight(if (onPhone == null) (if (onVoice != null) 3.9f else 4.5f) else if (onVoice != null) 2f else 2.6f), onFocusChange, null) { onSpace() }
+            KbKey(Lang.tr("Leer"), Modifier.weight(if (onPhone == null) 6.3f else 4.4f), onFocusChange, null) { onSpace() }
             if (onPhone != null) KbKey(Lang.tr("Handy"), Modifier.weight(1.9f), onFocusChange, null, icon = AIcon.Phone) { onPhone() }
-            if (onVoice != null) KbKey("", Modifier.weight(0.9f), onFocusChange, null, icon = AIcon.Mic) { onVoice() }
-            KbKey(if (special) "abc" else "äöü", Modifier.weight(1.5f), onFocusChange, null) { special = !special; symbols = false }
             KbKey(Lang.tr("Alles"), Modifier.weight(1.8f), onFocusChange, onRight) { onClear() }
         }
     }
