@@ -240,21 +240,19 @@ object Sources {
     }
 
     fun asVariants(list: List<Item>): List<Variant> {
-        // The label is the audio version: "Legendado" (subtitled) / "Dublado" (dubbed).
-        // An untagged variant next to a LEG one is the dubbed version.
-        val hasLeg = list.any { it.audio == "LEG" }
+        // The label is the audio language: "Português" (dubbed) / "Inglês" (original, subtitled).
+        // Derive the audio from the group when the stored audio is missing (e.g. old cache),
+        // so the picker never falls back to showing the provider's group names.
+        val audios = list.map { it.audio.ifEmpty { M3uParser.audioTag(it.group) } }
+        val hasLeg = audios.any { it == "LEG" }
         val seen = HashMap<String, Int>()
-        return list.map {
-            val audioLabel = when (it.audio) {
-                "LEG" -> "Legendado"
-                "DUB" -> "Dublado"
-                else -> if (hasLeg) "Dublado" else null
+        return list.mapIndexed { idx, it ->
+            val audioLabel = when (audios[idx]) {
+                "LEG" -> "Inglês"
+                "DUB" -> "Português"
+                else -> if (hasLeg) "Português" else null
             }
-            val base = if (audioLabel != null) {
-                listOfNotNull(audioLabel, it.quality).joinToString(" · ")
-            } else {
-                listOfNotNull(it.quality, it.group.take(18)).joinToString(" · ").ifBlank { "Quelle" }
-            }
+            val base = audioLabel ?: listOfNotNull(it.quality, it.group.take(18)).joinToString(" · ").ifBlank { "Quelle" }
             val n = (seen[base] ?: 0) + 1
             seen[base] = n
             Variant(it.url, if (n == 1) base else "$base ($n)", it.quality, it.lang)
