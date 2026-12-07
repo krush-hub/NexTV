@@ -181,12 +181,15 @@ private fun DetailScreenFull(
     val movieQs = remember(movieAlts) { QORDER.filter { q -> movieAlts.any { it.quality == q } } }
     // Round 14: choose the source of a movie explicitly (same movie several times in the playlist, e.g. HD and 4K)
     val movieVars: List<Variant> = remember(movieAlts) { Sources.asVariants(movieAlts) }
+    // Default language is Portuguese (dubbed) when available — the picker never shows "Automatic"
+    val defaultLangLabel = remember(movieVars) { movieVars.firstOrNull { it.label == "Português" }?.label ?: movieVars.firstOrNull()?.label }
+    val effectiveLabel = prefLabel ?: defaultLangLabel
 
     fun save() = VariantPref.set(ctx, item.id, prefQ, prefLang, prefLabel)
     val qCap = remember { PlaybackPrefs.cap(ctx) }
     fun pick(ep: Episode) = pickVariant(ep, prefQ, prefLang, prefLabel, qCap)
     val playUrl = if (item.kind == Kind.SERIES) eps.firstOrNull()?.let { pick(it).url }
-        else movieVars.firstOrNull { it.label == prefLabel }?.url ?: item.url
+        else movieVars.firstOrNull { it.label == effectiveLabel }?.url ?: item.url
 
     val tmdbId = meta?.tmdbId
     val imdbId = meta?.imdbId
@@ -550,10 +553,10 @@ private fun DetailScreenFull(
                             }
                         }
                         if (item.kind == Kind.MOVIE && movieAlts.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            // Choose the language explicitly (takes precedence over quality) or automatically to suit the device
-                            val so = listOf("Automatisch") + movieVars.map { it.label }
-                            DropdownPill("Sprache", prefLabel ?: "Automatisch", so, so.indexOf(prefLabel).coerceAtLeast(0), active = prefLabel != null) {
-                                prefLabel = if (it == 0) null else so[it]; save()
+                            // Language picker: "Português" / "Inglês" — no "Automatic", defaults to Portuguese
+                            val so = movieVars.map { it.label }
+                            DropdownPill("Sprache", effectiveLabel ?: "Português", so, so.indexOf(effectiveLabel).coerceAtLeast(0), active = true) {
+                                prefLabel = so[it]; save()
                             }
                             if (movieQs.size > 1 && prefLabel == null) {
                                 val qo = listOf("Automatisch (passend zum Gerät)") + movieQs
