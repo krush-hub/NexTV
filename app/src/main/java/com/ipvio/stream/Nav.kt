@@ -88,6 +88,8 @@ object AppNav {
     @Volatile var playing = false
     /** Channel to be opened (tapping a reminder notification). */
     var openChannel by androidx.compose.runtime.mutableStateOf<String?>(null)
+    /** Phone search: show this query in the TV search screen (consumed once by MainActivity). */
+    var openSearch by androidx.compose.runtime.mutableStateOf<String?>(null)
     @Volatile var leftByUser = false
     @Volatile var focusTab = -1
     /** Open the TV guide at the next start of the player (Live TV > "TV guide"). */
