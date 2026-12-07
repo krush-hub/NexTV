@@ -450,8 +450,12 @@ fun PosterTile(item: Item, modifier: Modifier, reorder: List<Item>? = null, onCl
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // Audio version (LEG = subtitled, DUB = dubbed): badge on the movie cover, "LEG/DUB" when both exist
         // Audio version badge (LEG = subtitled, DUB = dubbed) on movie and series covers
-        val audioLabel = item.audioAll.ifEmpty { item.audio }.ifEmpty { M3uParser.audioTag(item.group) }
-        if (audioLabel.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(dpx(8))) { Badge(audioLabel, DS.Scrim, Color.White) }
+        // Every movie/series cover gets a badge: "DUB" when dubbed only, "LEG" when subtitled only,
+        // two badges ("LEG" + "DUB") when both versions exist
+        val audioLabel = item.audioAll.ifEmpty { item.audio }.ifEmpty { M3uParser.audioTag(item.group) }.ifEmpty { if (item.kind == Kind.MOVIE || item.kind == Kind.SERIES) "DUB" else "" }
+        if (audioLabel.isNotEmpty()) Row(Modifier.align(Alignment.TopEnd).padding(dpx(8)), horizontalArrangement = Arrangement.spacedBy(dpx(6))) {
+            audioLabel.split("/").forEach { tag -> Badge(tag, DS.Scrim, Color.White) }
+        }
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
         Box(Modifier.fillMaxSize().drawBehind { val d = 1f - dimA; if (d > 0.01f) drawRect(Color.Black.copy(alpha = d)) })
     }
@@ -701,8 +705,12 @@ fun RowPosterCard(item: Item, baseW: Dp, modifier: Modifier, overlay: Int = 0, a
         }
         if (item.kind != Kind.SERIES && DeadLinks.isDead(item.url)) AppIcon(AIcon.Warning, DS.Gold, Modifier.align(Alignment.TopStart).padding(dpx(8)), dpx(18))
         // Audio version badge (LEG = subtitled, DUB = dubbed) on movie and series covers
-        val audioLabel = item.audioAll.ifEmpty { item.audio }.ifEmpty { M3uParser.audioTag(item.group) }
-        if (audioLabel.isNotEmpty()) Box(Modifier.align(Alignment.TopEnd).padding(dpx(8))) { Badge(audioLabel, DS.Scrim, Color.White) }
+        // Every movie/series cover gets a badge: "DUB" when dubbed only, "LEG" when subtitled only,
+        // two badges ("LEG" + "DUB") when both versions exist
+        val audioLabel = item.audioAll.ifEmpty { item.audio }.ifEmpty { M3uParser.audioTag(item.group) }.ifEmpty { if (item.kind == Kind.MOVIE || item.kind == Kind.SERIES) "DUB" else "" }
+        if (audioLabel.isNotEmpty()) Row(Modifier.align(Alignment.TopEnd).padding(dpx(8)), horizontalArrangement = Arrangement.spacedBy(dpx(6))) {
+            audioLabel.split("/").forEach { tag -> Badge(tag, DS.Scrim, Color.White) }
+        }
         // New episode for a favorite series (disappears as soon as the series is opened)
         if (item.kind == Kind.SERIES && NewEpisodes.list.any { it.id == item.id }) Box(Modifier.align(Alignment.TopStart).padding(dpx(8))) { Badge("Neue Folge", DS.Scrim, Accent2, AIcon.Sparkle) }
         // 17c: darkening as a simple surface on top (cheaper than transparency of the whole card)
