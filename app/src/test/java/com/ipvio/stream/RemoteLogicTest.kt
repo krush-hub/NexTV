@@ -33,7 +33,7 @@ class RemoteLogicTest {
         for (li in listOf(0, 1, 2, 9)) {
             val p = RemoteLogic.page(li)
             assertTrue(p.startsWith("<!doctype html>"))
-            for (a in listOf("'search'", "'cats'", "'channels'", "'eps'", "'play'", "'ctl'", "'state'")) assertTrue("$li $a", p.contains(a))
+            for (a in listOf("'search'", "'cats'", "'channels'", "'eps'", "'play'", "'detail'", "'ctl'", "'state'")) assertTrue("$li $a", p.contains(a))
             assertFalse("Platzhalter offen", p.contains("\${"))
             // Never insert the provider's title as HTML
             assertFalse(p.contains("innerHTML=it") || p.contains("innerHTML=a"))
@@ -56,6 +56,26 @@ class RemoteLogicTest {
                 assertTrue("$li $a", p.contains(a))
             // Issue 17: the list import is no longer a row under the Live TV categories
             assertFalse(p.contains("list.appendChild(row(L.imp,null,null,importList))"))
+        }
+    }
+
+    @Test fun telefon_suche_zeigt_details_statt_direkt_zu_spielen() {
+        for (li in listOf(0, 1, 9)) {
+            val p = RemoteLogic.page(li)
+            // Movie row: tap opens the detail screen on the TV (synopsis, play button) instead of playing right away
+            assertTrue("$li", p.contains("else detail(it.id)"))
+            assertFalse("$li", p.contains("else play(it.id)"))
+            // Episode row: tap opens the detail screen at that episode
+            assertTrue("$li", p.contains("detail(it.id,e.s,e.n)"))
+            assertFalse("$li", p.contains("play(it.id,e.s,e.n)"))
+            // The detail call exists and reports back on the TV
+            assertTrue("$li", p.contains("function detail(id,s,n)"))
+            assertTrue("$li", p.contains("api('detail'"))
+            assertTrue("$li", p.contains("L.det"))
+            // Live channels and "Continue watching" still start directly (no detail screen for them)
+            assertTrue("$li", p.contains("function(){play(it.id)}"))
+            assertTrue("$li", p.contains("play(x.id,x.s,x.e)"))
+            assertTrue("$li", p.contains("play(x.id)"))
         }
     }
 
