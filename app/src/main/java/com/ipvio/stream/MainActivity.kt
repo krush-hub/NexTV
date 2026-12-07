@@ -415,6 +415,29 @@ private fun AppContent() {
     }
     // "Stop" on the phone: close the player
     LaunchedEffect(RemoteHub.closeTick) { if (RemoteHub.closeTick > 0 && playing != null) playing = null }
+    // Phone search: title the phone wants to SEE (detail screen with synopsis, episodes), not start — as soon as the playlist is loaded
+    LaunchedEffect(RemoteHub.detailReq, all) {
+        val r = RemoteHub.detailReq ?: return@LaunchedEffect
+        val it = all.firstOrNull { x -> x.id == r.id } ?: return@LaunchedEffect
+        RemoteHub.detailReq = null
+        RemoteUi.show = false
+        General.startupHandled = true
+        playing = null
+        top = null; trail.clear(); browse = null; cats = null; adding = false
+        if (it.kind == Kind.LIVE) { ZapContext.list = emptyList(); ZapContext.key = null; start(it, it.title, it.url) }
+        else {
+            // Series with an episode: the detail screen opens at that season/episode
+            if (it.kind == Kind.SERIES) DetailReturn.set(it.id, r.season, r.ep)
+            pushTop(it)
+        }
+    }
+    // Phone search: mirror the phone's query in the TV search screen (list of results, no playback)
+    LaunchedEffect(AppNav.openSearch) {
+        val q = AppNav.openSearch ?: return@LaunchedEffect
+        AppNav.openSearch = null
+        SearchState.query = q
+        if (playing == null) { top = null; trail.clear(); browse = null; cats = null; adding = false; tab = MenuLogic.SEARCH }
+    }
     // Reminders while the app is open: card with "Switch" (instead of a notification)
     var remindNow by remember { mutableStateOf<Reminder?>(null) }
     LaunchedEffect(Unit) {
