@@ -40,4 +40,14 @@ class RecentSortLogicTest {
         val list = listOf(T("a", 0), T("b", 0), T("c", 0), T("d", 0))
         assertEquals(listOf("d", "c"), RecentSortLogic.newest(list, 2) { it.added }.map { it.name })
     }
+
+    @Test
+    fun slidesAreTheFiltersFirstSix() {
+        // The banner slides are the first 6 of the "Newly added" filter order (BrowseScreen sort 0):
+        // same titles, same order — no backdrop gate may drop a title. newest() IS newestFirst().take(n).
+        val list = listOf(T("a", 100), T("b", 500), T("c", 300), T("d", 400), T("e", 200), T("f", 600), T("g", 50))
+        val filter = RecentSortLogic.newestFirst(list) { it.added }.take(6).map { it.name }
+        assertEquals(listOf("f", "b", "d", "c", "e", "a"), filter)
+        assertEquals(filter, RecentSortLogic.newest(list, 6) { it.added }.map { it.name })
+    }
 }
