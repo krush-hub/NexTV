@@ -13,14 +13,18 @@ object PlaylistDiag {
         var live = 0
         var movies = 0
         var series = 0
+        var datedMovies = 0
+        var datedSeries = 0
         val liveCats = HashSet<String>()
         for (i in items) when (i.kind) {
             Kind.LIVE -> { live++; liveCats.add(i.group) }
-            Kind.MOVIE -> movies++
-            Kind.SERIES -> series++
+            Kind.MOVIE -> { movies++; if (i.added > 0L) datedMovies++ }
+            Kind.SERIES -> { series++; if (i.added > 0L) datedSeries++ }
         }
         val sorted = liveCats.sorted()
-        return "live=$live movies=$movies series=$series liveCategories=${liveCats.size}" +
+        // dated* = titles with the provider's "added" date; 0 means the list came without dates (M3U),
+        // so "Neu hinzugefügt" can only fall back to playlist order.
+        return "live=$live movies=$movies series=$series datedMovies=$datedMovies datedSeries=$datedSeries liveCategories=${liveCats.size}" +
             " first=\"${sorted.firstOrNull().orEmpty()}\" last=\"${sorted.lastOrNull().orEmpty()}\""
     }
 
