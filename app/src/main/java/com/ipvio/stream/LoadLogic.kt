@@ -113,18 +113,30 @@ object LoadLogic {
     fun rangeTotal(contentRange: String?): Long =
         contentRange?.substringAfterLast('/', "")?.trim()?.toLongOrNull() ?: -1
 
-    /** Details about the partial file of an interrupted download. */
-    data class PartInfo(val urlHash: Int, val etag: String?, val lastModified: String?, val charset: String) {
-        fun encode(): String = kv("u" to urlHash.toString(), "e" to etag, "m" to lastModified, "c" to charset)
+    /**
+     * Details about the partial file of an interrupted download. [src] = where the finished raw file came from
+     * ("api" = built from the Xtream API, "list" = downloaded M3U, "stalker" = portal API; null = written by an
+     * older app version). The raw file is only reused by the same source: an M3U raw has no "added" dates, so
+     * reusing it for the API path would keep "Neu hinzugefügt" dateless (and the other way round).
+     */
+    data class PartInfo(val urlHash: Int, val etag: String?, val lastModified: String?, val charset: String, val src: String? = null) {
+        fun encode(): String = kv("u" to urlHash.toString(), "e" to etag, "m" to lastModified, "c" to charset, "s" to src)
 
         companion object {
             fun decode(s: String?): PartInfo? {
                 val o = unkv(s) ?: return null
                 val u = o["u"]?.toIntOrNull() ?: return null
-                return PartInfo(u, o["e"], o["m"], o["c"] ?: "UTF-8")
+                return PartInfo(u, o["e"], o["m"], o["c"] ?: "UTF-8", o["s"])
             }
         }
     }
+
+    /**
+     * Xtream: the API is tried first (only it delivers the "added" dates). If it failed and the M3U list had to
+     * be used instead, the failure is remembered for a week so a provider without a working API does not pay a
+     * failed API attempt on every refresh — after that the API is tried again.
+     */
+    fun apiSkipped(failedAt: Long, now: Long): Boolean = failedAt > 0L && now - failedAt in 0 until 7L * 24 * 3_600_000L
 
     // ------------------------------------------------------------------ remembered load job
 
