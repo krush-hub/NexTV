@@ -110,6 +110,23 @@ http://h/x
         assertEquals(pi, LoadLogic.PartInfo.decode(pi.encode()))
         assertNull(LoadLogic.PartInfo.decode("kaputt"))
         assertNull(LoadLogic.PartInfo.decode(null))
+        // The source of the raw file survives, so an M3U raw (no "added" dates) is never reused for the API path
+        val api = LoadLogic.PartInfo(42, null, null, "UTF-8", "api")
+        assertEquals(api, LoadLogic.PartInfo.decode(api.encode()))
+        assertEquals("api", LoadLogic.PartInfo.decode(api.encode())!!.src)
+        // Info files of older app versions have no source: unknown, raw must not be reused blindly
+        assertNull(LoadLogic.PartInfo.decode("u=42\nc=UTF-8")!!.src)
+    }
+
+    @Test fun apiWirdZuerstVersucht() {
+        // No remembered failure: the API (only source of the "added" dates) is tried first
+        assertFalse(LoadLogic.apiSkipped(0L, 1_700_000_000_000L))
+        // Failed an hour ago and the M3U list had to be used: skip the API for a week, then try again
+        val now = 1_700_000_000_000L
+        assertTrue(LoadLogic.apiSkipped(now - 3_600_000L, now))
+        assertTrue(LoadLogic.apiSkipped(now - 6L * 24 * 3_600_000L, now))
+        assertFalse(LoadLogic.apiSkipped(now - 7L * 24 * 3_600_000L, now))
+        assertFalse(LoadLogic.apiSkipped(now + 3_600_000L, now))
     }
 
     @Test fun gemerkterLadeauftrag() {
