@@ -224,8 +224,8 @@ private fun buildRows(
             "vod" -> vodRow(id, label, vod.mapNotNull { d.byId[it] }.distinctBy { it.id }, onVod)?.let { out.add(it) }
             "wl" -> vodRow(id, label, watch.mapNotNull { d.byId[it] }.filter { it.kind != Kind.LIVE }.distinctBy { it.id }.take(30), onVod)?.let { out.add(it) }
             "hist" -> vodRow(id, label, hist.mapNotNull { d.byId[it] }.filter { it.kind != Kind.LIVE }.distinctBy { it.id }.take(20), onVod)?.let { out.add(it) }
-            "newm" -> vodRow(id, label, d.movies.takeLast(20).reversed(), onVod)?.let { out.add(it) }
-            "news" -> vodRow(id, label, d.series.takeLast(20).reversed(), onVod)?.let { out.add(it) }
+            "newm" -> vodRow(id, label, RecentSortLogic.newest(d.movies, 20) { it.added }, onVod)?.let { out.add(it) }
+            "news" -> vodRow(id, label, RecentSortLogic.newest(d.series, 20) { it.added }, onVod)?.let { out.add(it) }
         }
     }
     return out
