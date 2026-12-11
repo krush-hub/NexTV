@@ -102,11 +102,35 @@ object XtreamLogic {
     /** A series from get_series (only what is needed for the episode list). */
     data class Series(val id: String, val name: String, val cover: String?, val group: String, val added: Long = 0L)
 
+    /**
+     * A provider date as Unix seconds, 0 = unreadable. Panels send Unix seconds (sometimes milliseconds or with a
+     * decimal part) or a "yyyy-MM-dd HH:mm:ss" text; the text is read as UTC — only the order between titles
+     * matters for "newly added", and that stays the same whatever the provider's time zone is.
+     */
+    private fun dateSeconds(s: String?): Long {
+        val t = s?.trim().orEmpty()
+        if (t.isEmpty()) return 0L
+        t.toLongOrNull()?.let { return if (it > 4_102_444_800L) it / 1000 else it }   // milliseconds → seconds
+        t.toDoubleOrNull()?.let { val v = it.toLong(); return if (v > 4_102_444_800L) v / 1000 else v }
+        val m = DATETIME.find(t) ?: return 0L
+        val g = m.groupValues
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US)
+        fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
+        fmt.isLenient = false
+        val d = runCatching { fmt.parse("${g[1]}-${g[2]}-${g[3]} ${g[4]}:${g[5]}:${g[6]}") }.getOrNull() ?: return 0L
+        return d.time / 1000
+    }
+
+    private val DATETIME = Regex("""^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})""")
+
     fun seriesOf(f: Map<String, String>, cats: Map<String, String>): Series? {
         val id = idOf(f, "series_id") ?: return null
         val n = name(f["name"]).ifEmpty { return null }
-        // #22: the provider's "added" date (Unix seconds), same rule as movies — without it a series can never sort as "newly added"
-        val added = f["added"]?.trim()?.takeIf { it.isNotEmpty() && it.all { ch -> ch.isDigit() } }?.toLongOrNull() ?: 0L
+        // #22: unlike get_vod_streams ("added"), get_series carries no "added" — the date a series was posted /
+        // last got new episodes is "last_modified". Reading only "added" left every series dateless (added = 0),
+        // so "newly added" fell back to playlist order and the slides kept showing old series while movies sorted
+        // correctly. "added" still wins when a panel does send it.
+        val added = dateSeconds(f["added"]).takeIf { it > 0L } ?: dateSeconds(f["last_modified"])
         return Series(id, n, attr(f["cover"]).takeIf { it.startsWith("http") }, group(f, cats), added)
     }
 
