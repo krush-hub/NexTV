@@ -47,21 +47,29 @@ class XtreamLogicTest {
     }
 
     @Test fun seriesKeepsAddedDate() {
-        // #22: get_series delivers "added" (Unix seconds) — it must survive into the placeholder and the parse,
-        // otherwise a series can never sort as "newly added" and the slides keep showing old titles.
+        // #22: get_series has no "added" (unlike get_vod_streams) — the posted/last-updated date is
+        // "last_modified". It must survive into the placeholder and the parse, otherwise every series stays
+        // dateless, "newly added" falls back to playlist order and the slides keep showing old series.
         val s = XtreamLogic.seriesOf(mapOf("series_id" to "44", "name" to "Dark", "cover" to "http://c/d.jpg",
-            "category_id" to "2", "added" to "1700000000"), mapOf("2" to "Serien"))!!
+            "category_id" to "2", "last_modified" to "1700000000"), mapOf("2" to "Serien"))!!
         assertEquals(1700000000L, s.added)
         val entry = XtreamLogic.lazyEntry(a, s)
         assertTrue(entry.contains(" added=\"1700000000\""))
         val p = M3uParser.parseStream(java.io.StringReader(entry))
         assertEquals(1700000000L, p.items.single().added)
         assertEquals("Dark", p.items.single().title)
-        // Without (or with a non-numeric) added date: no attribute, added stays 0
+        // Panels that send the date as text, and panels that do send "added" (which wins over last_modified)
+        val sText = XtreamLogic.seriesOf(mapOf("series_id" to "47", "name" to "Dark", "category_id" to "2",
+            "last_modified" to "2023-11-14 22:13:20"), mapOf("2" to "Serien"))!!
+        assertEquals(1700000000L, sText.added)
+        val sBoth = XtreamLogic.seriesOf(mapOf("series_id" to "48", "name" to "Dark", "category_id" to "2",
+            "added" to "1700000001", "last_modified" to "1700000000"), mapOf("2" to "Serien"))!!
+        assertEquals(1700000001L, sBoth.added)
+        // Without any readable date: no attribute, added stays 0
         val s2 = XtreamLogic.seriesOf(mapOf("series_id" to "45", "name" to "Alt", "category_id" to "2"), mapOf("2" to "Serien"))!!
         assertEquals(0L, s2.added)
         assertFalse(XtreamLogic.lazyEntry(a, s2).contains("added="))
-        val s3 = XtreamLogic.seriesOf(mapOf("series_id" to "46", "name" to "Alt", "category_id" to "2", "added" to "gestern"), mapOf("2" to "Serien"))!!
+        val s3 = XtreamLogic.seriesOf(mapOf("series_id" to "46", "name" to "Alt", "category_id" to "2", "last_modified" to "gestern"), mapOf("2" to "Serien"))!!
         assertEquals(0L, s3.added)
     }
 
