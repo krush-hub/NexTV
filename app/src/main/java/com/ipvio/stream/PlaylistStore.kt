@@ -770,7 +770,9 @@ object PlaylistStore {
 
     private fun sig(l: List<Item>): Long {
         var s = l.size.toLong()
-        for (i in l) s = s * 31 + i.id.hashCode()
+        // The added date counts too: the same titles with dates (API list after an M3U list) must reach the
+        // screen in the same session, otherwise "Neu hinzugefügt" stays in playlist order until the next start.
+        for (i in l) s = (s * 31 + i.id.hashCode()) * 31 + i.added
         return s
     }
 
@@ -831,59 +833,60 @@ object PlaylistStore {
         }
         StalkerLogic.parse(u)?.let { return downloadStalker(c, u, it) }
         val acct = XtreamLogic.fromUrl(u) ?: return downloadList(c, u)
-        // If get.php has already failed once for this login, use the API right away
-        if (useApi(c, u)) return apiOrList(c, u, acct)
+        // The API goes first: only player_api.php delivers the "added" date of films and series. The finished
+        // M3U list (get.php) has no dates at all, so "Neu hinzugefügt" and the banner slides could only fall
+        // back to playlist order and kept showing old titles. If the API fails (switched off, incomplete,
+        // refused parallel requests), the M3U list is the fallback, as before.
+        if (!LoadLogic.apiSkipped(prefs(c).getLong(noApiKey(u), 0L), System.currentTimeMillis())) {
+            try {
+                val r = downloadApi(c, u, acct)
+                prefs(c).edit().remove(noApiKey(u)).apply()
+                return r
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (cancelled()) throw CancellationException("abgebrochen")
+                return listInstead(c, u, acct, e)
+            }
+        }
+        return listChecked(c, u, acct)
+    }
+
+    private fun apiKey(u: String) = "xt_api_" + key(u)
+    private fun noApiKey(u: String) = "xt_noapi_" + key(u)
+
+    /** The API failed: load the finished M3U list (get.php) and remember the API failure for a week. */
+    private fun listInstead(c: Context, u: String, acct: XtreamLogic.Acct, apiError: Exception): Pair<File, Charset> {
+        val got = try {
+            listChecked(c, u, acct)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Both failed: the clearer error counts (a rejected login from the API beats a vague list error)
+            throw if (apiError is PlaylistError && apiError.message?.startsWith("Zugang abgelehnt") == true) apiError else e
+        }
+        prefs(c).edit().putLong(noApiKey(u), System.currentTimeMillis()).apply()
+        PlaylistDiag.log("download", "api failed (${apiError.javaClass.simpleName}), m3u list used")
+        return got
+    }
+
+    /** The M3U list (get.php), checked for a valid head and for missing live categories (cut-off download). */
+    private fun listChecked(c: Context, u: String, acct: XtreamLogic.Acct): Pair<File, Charset> {
         val got = try {
             downloadList(c, u)
-        } catch (e: PlaylistError) {
-            return apiInstead(c, u, acct, e)
         } catch (e: IncompleteDownload) {
-            // get.php was cut off: the API delivers JSON, where a cut always fails instead of looking like a short list
-            return apiInstead(c, u, acct, PlaylistError(MSG_INCOMPLETE))
+            throw PlaylistError(MSG_INCOMPLETE)
         }
         val head = runCatching { got.first.inputStream().use { s -> val b = ByteArray(512); val k = s.read(b); if (k > 0) String(b, 0, k, got.second) else "" } }.getOrDefault("")
         if (XtreamLogic.looksLikeM3u(head)) {
             if (!lastUnsized || !missesCategories(acct, got.first, got.second)) return got
             // Most of the provider's live categories are missing: the list arrived only in part
             got.first.delete(); infoFile(c, u).delete()
-            return apiInstead(c, u, acct, PlaylistError(MSG_INCOMPLETE))
+            throw PlaylistError(MSG_INCOMPLETE)
         }
-        // 200, but no list (error page, empty response): try the API
+        // 200, but no list (error page, empty response)
         got.first.delete(); infoFile(c, u).delete()
-        return apiInstead(c, u, acct, PlaylistError("Der Server hat keine gültige Playlist geliefert."))
-    }
-
-    private fun apiKey(u: String) = "xt_api_" + key(u)
-    private fun useApi(c: Context, u: String) = prefs(c).getBoolean(apiKey(u), false)
-
-    /**
-     * The API is the known-good path for this login. If it delivers an incomplete list (e.g. no films although the
-     * provider has film categories), the marker is dropped and the complete M3U (get.php) is tried once.
-     */
-    private fun apiOrList(c: Context, u: String, acct: XtreamLogic.Acct): Pair<File, Charset> = try {
-        downloadApi(c, u, acct)
-    } catch (e: PlaylistError) {
-        if (!e.incomplete) throw e
-        prefs(c).edit().remove(apiKey(u)).apply()
-        downloadList(c, u)
-    }
-
-    /** get.php failed: load via player_api.php and remember that for this login. If that fails too, the clearer error counts. */
-    private fun apiInstead(c: Context, u: String, acct: XtreamLogic.Acct, first: PlaylistError): Pair<File, Charset> {
-        if (cancelled()) throw CancellationException("abgebrochen")
-        return try {
-            val r = downloadApi(c, u, acct)
-            prefs(c).edit().putBoolean(apiKey(u), true).apply()
-            r
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: PlaylistError) {
-            throw if (e.message?.startsWith("Zugang abgelehnt") == true) e else first
-        } catch (e: IOException) {
-            throw first
-        } catch (e: Exception) {
-            throw first
-        }
+        throw PlaylistError("Der Server hat keine gültige Playlist geliefert.")
     }
 
     /** API access for the episodes of a series that are only loaded when it is opened ([LazySeries]). */
@@ -899,7 +902,8 @@ object PlaylistStore {
         val info = infoFile(c, u)
         val part = partFile(c, u)
         val pi = LoadLogic.PartInfo.decode(runCatching { info.readText() }.getOrNull())?.takeIf { it.urlHash == key(u) }
-        if (pi != null && raw.exists() && raw.length() > 0 && System.currentTimeMillis() - raw.lastModified() < RAW_MAX_AGE) {
+        // Only an API-built raw file may be reused here: an M3U raw (older app version) has no "added" dates
+        if (pi?.src == "api" && raw.exists() && raw.length() > 0 && System.currentTimeMillis() - raw.lastModified() < RAW_MAX_AGE) {
             return raw to Charsets.UTF_8
         }
         raw.delete(); part.delete()
@@ -924,7 +928,7 @@ object PlaylistStore {
             part.delete()
             throw e
         }
-        info.writeText(LoadLogic.PartInfo(key(u), null, null, "UTF-8").encode())
+        info.writeText(LoadLogic.PartInfo(key(u), null, null, "UTF-8", "api").encode())
         if (!part.renameTo(raw)) throw IOException("Datei konnte nicht umbenannt werden")
         return raw to Charsets.UTF_8
     }
@@ -935,7 +939,7 @@ object PlaylistStore {
         val info = infoFile(c, u)
         val part = partFile(c, u)
         val pi = LoadLogic.PartInfo.decode(runCatching { info.readText() }.getOrNull())?.takeIf { it.urlHash == key(u) }
-        if (pi != null && raw.exists() && raw.length() > 0 && System.currentTimeMillis() - raw.lastModified() < RAW_MAX_AGE) return raw to Charsets.UTF_8
+        if (pi?.src == "stalker" && raw.exists() && raw.length() > 0 && System.currentTimeMillis() - raw.lastModified() < RAW_MAX_AGE) return raw to Charsets.UTF_8
         raw.delete(); part.delete()
         bytesRead = 0L; totalBytes = -1L; downloadDone = false
         val counter = CountingOut(FileOutputStream(part)) { bytesRead = it }
@@ -948,7 +952,7 @@ object PlaylistStore {
             part.delete()
             throw e
         }
-        info.writeText(LoadLogic.PartInfo(key(u), null, null, "UTF-8").encode())
+        info.writeText(LoadLogic.PartInfo(key(u), null, null, "UTF-8", "stalker").encode())
         if (!part.renameTo(raw)) throw IOException("Datei konnte nicht umbenannt werden")
         // Only after a successful load: which categories are loaded further on opening
         runCatching { stalkerMoreFile(c, u).writeText(StalkerLogic.encodeCats(more)) }
@@ -960,8 +964,11 @@ object PlaylistStore {
         val raw = rawFile(c, u)
         val info = infoFile(c, u)
         val part = partFile(c, u)
-        val pi = LoadLogic.PartInfo.decode(runCatching { info.readText() }.getOrNull())?.takeIf { it.urlHash == key(u) }
-        if (pi != null && raw.exists() && raw.length() > 0 && System.currentTimeMillis() - raw.lastModified() < RAW_MAX_AGE) {
+        // A partial file from the API/Stalker path must not be resumed as an M3U download (and the other way
+        // round); a legacy info file without a source belongs to an M3U download of an older app version.
+        val pi = LoadLogic.PartInfo.decode(runCatching { info.readText() }.getOrNull())
+            ?.takeIf { it.urlHash == key(u) && (it.src == null || it.src == "list") }
+        if (pi?.src == "list" && raw.exists() && raw.length() > 0 && System.currentTimeMillis() - raw.lastModified() < RAW_MAX_AGE) {
             lastUnsized = false   // was checked when it was downloaded
             return raw to charsetOf(pi.charset)
         }
@@ -1003,7 +1010,7 @@ object PlaylistStore {
                 totalBytes = total
                 if (len > 0 && c.filesDir.usableSpace < len + SPACE_RESERVE) throw PlaylistError(PlaylistLogic.NO_SPACE)
                 val cs = body.contentType()?.charset(Charsets.UTF_8) ?: Charsets.UTF_8
-                info.writeText(LoadLogic.PartInfo(key(u), r.header("ETag"), r.header("Last-Modified"), cs.name()).encode())
+                info.writeText(LoadLogic.PartInfo(key(u), r.header("ETag"), r.header("Last-Modified"), cs.name(), "list").encode())
                 phase = if (append) "Download wird fortgesetzt …" else "Playlist wird heruntergeladen …"
                 FileOutputStream(part, append).use { fo ->
                     val out = BufferedOutputStream(fo, 1 shl 16)
@@ -1806,7 +1813,7 @@ object PlaylistStore {
         val files = listOf(cacheFile(c, u), gzFile(c, u), rawFile(c, u), partFile(c, u), infoFile(c, u))
         bumpGen(u)
         withContext(Dispatchers.IO) { (files + files.map { tmp(it) }).forEach { runCatching { it.delete() } } }
-        prefs(c).edit().remove(apiKey(u)).apply()
+        prefs(c).edit().remove(apiKey(u)).remove(noApiKey(u)).apply()
         PlaylistDiag.log("reload from scratch", "stored files deleted")
         refreshError = null
         primaryItems = emptyList()
