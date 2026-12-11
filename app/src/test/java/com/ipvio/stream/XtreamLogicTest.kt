@@ -46,6 +46,25 @@ class XtreamLogicTest {
         assertTrue(f.contains(",Dune (2021)\n"))
     }
 
+    @Test fun seriesKeepsAddedDate() {
+        // #22: get_series delivers "added" (Unix seconds) — it must survive into the placeholder and the parse,
+        // otherwise a series can never sort as "newly added" and the slides keep showing old titles.
+        val s = XtreamLogic.seriesOf(mapOf("series_id" to "44", "name" to "Dark", "cover" to "http://c/d.jpg",
+            "category_id" to "2", "added" to "1700000000"), mapOf("2" to "Serien"))!!
+        assertEquals(1700000000L, s.added)
+        val entry = XtreamLogic.lazyEntry(a, s)
+        assertTrue(entry.contains(" added=\"1700000000\""))
+        val p = M3uParser.parseStream(java.io.StringReader(entry))
+        assertEquals(1700000000L, p.items.single().added)
+        assertEquals("Dark", p.items.single().title)
+        // Without (or with a non-numeric) added date: no attribute, added stays 0
+        val s2 = XtreamLogic.seriesOf(mapOf("series_id" to "45", "name" to "Alt", "category_id" to "2"), mapOf("2" to "Serien"))!!
+        assertEquals(0L, s2.added)
+        assertFalse(XtreamLogic.lazyEntry(a, s2).contains("added="))
+        val s3 = XtreamLogic.seriesOf(mapOf("series_id" to "46", "name" to "Alt", "category_id" to "2", "added" to "gestern"), mapOf("2" to "Serien"))!!
+        assertEquals(0L, s3.added)
+    }
+
     @Test fun episodeEntry() {
         val s = XtreamLogic.seriesOf(mapOf("series_id" to "44", "name" to "Dark", "cover" to "http://c/d.jpg", "category_id" to "2"), mapOf("2" to "Serien"))!!
         val e = XtreamLogic.episodeEntry(a, s, mapOf("id" to "900", "episode_num" to "3", "container_extension" to "mp4"), 2)!!
