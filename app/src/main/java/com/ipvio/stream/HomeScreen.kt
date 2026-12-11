@@ -284,8 +284,8 @@ fun HomeScreen(
     val rowMovies = data.rowMovies
     val rowSeries = data.rowSeries
     // Row lists that were built anew inside the rows on every recomposition
-    val newMovies = remember(rowMovies) { rowMovies.takeLast(40).reversed() }
-    val newSeries = remember(rowSeries) { rowSeries.takeLast(40).reversed() }
+    val newMovies = remember(rowMovies) { RecentSortLogic.newest(rowMovies, 40) { it.added } }
+    val newSeries = remember(rowSeries) { RecentSortLogic.newest(rowSeries, 40) { it.added } }
     val histTop = remember(histHome) { histHome.take(30) }
     val trendItems = data.trendItems
     val trendTop = remember(trendItems) { trendItems.take(10) }
@@ -328,12 +328,14 @@ fun HomeScreen(
     val candidates = remember(all, trendItems, rowMovies.size, rowSeries.size, tab) {
         // Banner slides = the most recently added titles first (user's wish, 29/11/2026): the newest
         // content is the highlight when opening, so it always looks fresh; trending fills up the rest.
+        // Sorted by the provider's added date (not by position in the playlist: the provider's order is
+        // not the order of arrival) — without dates it falls back to the last entries of the playlist.
         // Home mixes movies and series, alternating (user's wish, 29/11/2026): otherwise the home
         // banner would show the same as the Movies tab.
         when (tab) {
-            1 -> (rowMovies.takeLast(30).reversed() + trendItems.filter { it.kind == Kind.MOVIE }.take(8))
-            2 -> (rowSeries.takeLast(30).reversed() + trendItems.filter { it.kind == Kind.SERIES }.take(8))
-            else -> (interleave(rowMovies.takeLast(25).reversed(), rowSeries.takeLast(15).reversed()) + trendItems.take(8))
+            1 -> (RecentSortLogic.newest(rowMovies, 30) { it.added } + trendItems.filter { it.kind == Kind.MOVIE }.take(8))
+            2 -> (RecentSortLogic.newest(rowSeries, 30) { it.added } + trendItems.filter { it.kind == Kind.SERIES }.take(8))
+            else -> (interleave(RecentSortLogic.newest(rowMovies, 25) { it.added }, RecentSortLogic.newest(rowSeries, 15) { it.added }) + trendItems.take(8))
         }.distinctBy { it.id }
     }
     // Movies/series: tabs at the top next to the search (instead of the big buttons under the picture)
