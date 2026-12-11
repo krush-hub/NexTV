@@ -215,7 +215,7 @@ private fun CatTile(name: String, items: List<Item>, modifier: Modifier, onClick
     var f by remember { mutableStateOf(false) }
     val s by animateFloatAsState(if (f) focusScale(1.04f) else 1f, label = "tile")
     val shape = RoundedCornerShape(DS.RadiusL)
-    val picks = remember(items) { (if (isTopEntry(name)) items.take(3) else items.takeLast(3).reversed()) }
+    val picks = remember(items) { (if (isTopEntry(name)) items.take(3) else RecentSortLogic.newest(items, 3) { it.added }) }
     val ver = Classifier.version
     val posters = remember(picks, ver) { picks.mapNotNull { MetaRepo.cached(it)?.poster?.let { p -> cardPoster(p) } } }
     val backdrop = remember(picks, ver) { picks.firstNotNullOfOrNull { MetaRepo.cached(it)?.backdrop } }
