@@ -413,8 +413,11 @@ fun HomeScreen(
     DisposableEffect(Unit) { onDispose { HomeReturn.returning = true } }
 
     LaunchedEffect(candidates) {
-        // Switching between Home / Movies / Series: the big picture of this area is taken over at once instead of
-        // vanishing and being looked up title by title again
+        // The slides show exactly what the "Newly added" filter shows: the same titles in the same order
+        // (newest first by the provider's added date — the same RecentSortLogic.newest the filter uses).
+        // No backdrop requirement here: titles without a backdrop were skipped before, so the slideshow kept
+        // showing the same old titles that have one, while the filter showed the real new ones. The Hero
+        // falls back to the cover when there is no backdrop, so no slide stays empty.
         val ids = candidates.map { it.id }
         val hit = HeroCache.byTab[tab]
         if (hit != null && hit.first == ids) {
@@ -422,12 +425,7 @@ fun HomeScreen(
             return@LaunchedEffect
         }
         ready.clear()
-        for (c in candidates) {
-            // Without a TMDB key the info comes straight from the provider (Xtream); before, the slideshow stayed empty then
-            val m = MetaRepo.basic(ctx, c) ?: MetaRepo.providerMeta(ctx, c)
-            if (m?.backdrop != null) ready.add(c)
-            if (ready.size >= 6) break
-        }
+        ready.addAll(candidates.take(6))
         HeroCache.byTab[tab] = ids to ready.toList()
     }
     // Switched here from another screen via the sidebar (e.g. search): focus the content
@@ -956,7 +954,9 @@ private fun Hero(
             Box(Modifier.fillMaxSize().graphicsLayer {
                 translationY = if (Look.motion == 0) 0f else scrollY() * 0.4f
             }) {
-                m?.backdrop?.let { ArtImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopEnd) }
+                // Backdrop when there is one, otherwise the poster, otherwise the provider cover: a new title
+                // without a backdrop still gets its slide (and its picture) instead of being skipped.
+                (m?.backdrop ?: m?.poster ?: c.logo)?.let { ArtImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alignment = Alignment.TopEnd) }
             }
         }
         // Gradients: left and bottom into the background, subtle at the top behind the header; plus a soft vignette
