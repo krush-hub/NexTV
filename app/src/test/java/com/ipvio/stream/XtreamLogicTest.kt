@@ -65,6 +65,18 @@ class XtreamLogicTest {
         assertEquals(0L, s3.added)
     }
 
+    @Test fun movieKeepsAddedDateAndM3uHasNone() {
+        // #22 root cause: get_vod_streams delivers "added" (Unix seconds) and it must reach the parsed item,
+        // otherwise "Neu hinzugefügt" has no dates at all. The finished M3U list (get.php) carries no "added"
+        // attribute, so every title parsed from it has added = 0 and the sort falls back to playlist order.
+        val e = XtreamLogic.movieEntry(a, mapOf("stream_id" to "8", "name" to "Neu (2026)", "added" to "1765000000",
+            "container_extension" to "mp4", "category_id" to "1"), mapOf("1" to "Filme"))!!
+        assertTrue(e.contains(" added=\"1765000000\""))
+        assertEquals(1765000000L, M3uParser.parseStream(java.io.StringReader(e)).items.single().added)
+        val m3u = "#EXTINF:-1 tvg-logo=\"http://l/m.jpg\" group-title=\"Filme\",Alt (1993)\nhttp://srv.tld:8080/movie/user/pass/9.mp4"
+        assertEquals(0L, M3uParser.parseStream(java.io.StringReader(m3u)).items.single().added)
+    }
+
     @Test fun episodeEntry() {
         val s = XtreamLogic.seriesOf(mapOf("series_id" to "44", "name" to "Dark", "cover" to "http://c/d.jpg", "category_id" to "2"), mapOf("2" to "Serien"))!!
         val e = XtreamLogic.episodeEntry(a, s, mapOf("id" to "900", "episode_num" to "3", "container_extension" to "mp4"), 2)!!
