@@ -415,6 +415,8 @@ object M3uParser {
      */
     private class SeriesAcc(val title: String, val logo: String?, val group: String, val q: String?, val lang: String) {
         var n = 0
+        /** #22: the provider's "added" date (Unix seconds, 0 = unknown) — newest of the entries, so the series sorts as "newly added". */
+        var added: Long = 0L
         var ss = IntArray(4)
         var nn = IntArray(4)
         var pre = arrayOfNulls<String>(4)
@@ -488,6 +490,8 @@ object M3uParser {
                         SeriesAcc(title, attr(e.info, "tvg-logo")?.ifBlank { null }, group, q, kd.lang)
                     }
                     if (acc.done) return@entries
+                    // #22: keep the newest "added" date of the series' entries (the Xtream placeholder carries the provider's date)
+                    attr(e.info, "added")?.toLongOrNull()?.let { if (it > acc.added) acc.added = it }
                     val season = m?.groupValues?.get(2)?.toIntOrNull() ?: 1
                     val num = m?.groupValues?.get(3)?.toIntOrNull() ?: (acc.n + 1)
                     val vl = pool.ofOrNull(LANG.find(e.name)?.groupValues?.get(1)?.uppercase())
@@ -533,7 +537,7 @@ object M3uParser {
                 }
                 i = j
             }
-            out.add(Item("s_$key", Kind.SERIES, acc.title, null, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang, audio = audioTag(acc.group).ifEmpty { "DUB" }))
+            out.add(Item("s_$key", Kind.SERIES, acc.title, null, "", acc.logo, acc.group, EpisodeTable.of(eps, pool), acc.q, lang = acc.lang, audio = audioTag(acc.group).ifEmpty { "DUB" }, added = acc.added))
         }
         // Audio versions (LEG/DUB) per movie/series: the card badge shows "LEG/DUB" when both versions exist
         val audioByKey = HashMap<String, MutableSet<String>>()
